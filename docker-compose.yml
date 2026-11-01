@@ -42,6 +42,16 @@ services:
       - ./builds:/app:ro
       - ./src:/src:ro
 
+  instance_visualizer:
+    command: '/src/run_instance_visualizer.sh'
+    build:
+      dockerfile: instance_generator.dockerfile
+      context: .
+    volumes:
+      - ./data:/data:rw
+      - ./builds:/app:ro
+      - ./src:/src:ro
+
   heuristics:
     command: '/src/run_heuristics.sh'
     build:

@@ -29,3 +29,5 @@ builds/*
 # REDIS Data
 *.rdb
 *.aof
+
+*.lic
