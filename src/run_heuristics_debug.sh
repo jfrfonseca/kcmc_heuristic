@@ -1,11 +1,17 @@
 #!/bin/sh
+set -eu
 
-rm -rf /data/heuristics_results.tsv
+# Check if the input file is here
+if [ ! -r /data/instances.csv ]; then
+    echo "Missing readable input file: /data/instances.csv" >&2
+    exit 1
+fi
 
-# Read the instances from the CSV file (format them as space-separated parameters)
-# Pipe the formatted instances to the instance validator
-# Pipe the validation results to the output file
-sed -e 's/^KCKC//' \
+# Remove the output file
+rm -f /data/heuristics_results.tsv
+
+# Format instances as command-line parameters, run them in parallel, and save the results
+sed -e 's/^KCMC//' \
     -e 's/END$//' \
     -e 's/;/ /g' \
     -e 's/[|()]//g' \

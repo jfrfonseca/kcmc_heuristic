@@ -8,7 +8,7 @@ mkdir -p /data/cx2
 # Pipe the formatted instances to the instance visualizer
 # Pipe the validation results to the output file
 mkdir /data/cx2
-sed -e 's/^KCKC//' \
+sed -e 's/^KCMC//' \
     -e 's/END$//' \
     -e 's/;/ /g' \
     -e 's/[|()]//g' \

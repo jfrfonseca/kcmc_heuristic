@@ -1,5 +1,7 @@
-# CMAKE Mess
+# Mess
 /cmake-build-debug/
+__pycache__/*
+*.pyc
 
 # PyCharm Mess
 .idea

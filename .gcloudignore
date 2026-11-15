@@ -1,0 +1,19 @@
+
+
+# Mess
+/cmake-build-debug/
+__pycache__/*
+*.pyc
+.vscode/*
+.git/*
+
+# Desired
+!src/*
+!builds/*
+!data/instances.csv
+
+# Non-prod
+src/deprecated/*
+data/cx2/*
+old_data/*
+analysis/*
