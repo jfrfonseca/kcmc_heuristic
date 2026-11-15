@@ -86,7 +86,7 @@ In every execution with the same parameters, the same instance will be generated
 
 ## Heuristics (Local)
 
-Run the heuristics locally with the following commands:
+Run the heuristics locally, for development, with the following commands:
 
 ```bash
 docker compose run heuristics

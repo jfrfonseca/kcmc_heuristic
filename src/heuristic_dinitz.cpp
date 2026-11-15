@@ -22,7 +22,7 @@
 int KCMC_Instance::dinitz_dkov(const int k, const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
 
     // Local buffers
-    int poi, sentinel, pre_k_cov_sensors, num_path;
+    int poi, sentinel, pre_k_cov_sensors, num_path, added_by_kcov;
     std::vector<int> path;
     std::vector<std::vector<int>> poi_paths;
     std::vector<LevelNode> poi_path_lengths;
@@ -58,7 +58,10 @@ int KCMC_Instance::dinitz_dkov(const int k, const int m, const std::unordered_se
 
     // Run the ADD-KCOV procedure to ensure k-coverage
     pre_k_cov_sensors = ((int)(solution.size()));
-    this->add_kcov(k, inactive_sensors, solution);
+    added_by_kcov = this->add_kcov(k, inactive_sensors, solution);
+    if ((pre_k_cov_sensors + added_by_kcov) != ((int)(solution.size()))) {
+        throw std::runtime_error("AddKCov accounting error (Dinitz DKOV): " + std::to_string(pre_k_cov_sensors) + " + " + std::to_string(added_by_kcov) + " != " + std::to_string(((int)(solution.size()))));
+    }
     return pre_k_cov_sensors;
 }
 
@@ -88,7 +91,7 @@ int KCMC_Instance::dinitz_reuse(const int k, const int m, const std::unordered_s
     // Local buffers
     bool connectivity_is_sufficient, is_node_disjoint;
     int poi, sentinel, pre_k_cov_sensors, num_path, a_sensor,
-        best_path_idx, best_path_votes, best_path_added_sensors, best_path_length;
+        best_path_idx, best_path_votes, best_path_added_sensors, best_path_length, added_by_kcov;
     std::vector<std::vector<int>> poi_paths, all_paths;
     std::unordered_map<int, std::unordered_set<int>> current_connectivity, poi_is_covered_by_paths, path_cover_pois, votes, original_poi_paths;
     std::unordered_set<int> used_paths;
@@ -250,7 +253,10 @@ int KCMC_Instance::dinitz_reuse(const int k, const int m, const std::unordered_s
 
     // Run the ADD-KCOV procedure to ensure k-coverage
     pre_k_cov_sensors = ((int)(solution.size()));
-    this->add_kcov(k, inactive_sensors, solution);
+    added_by_kcov = this->add_kcov(k, inactive_sensors, solution);
+    if ((pre_k_cov_sensors + added_by_kcov) != ((int)(solution.size()))) {
+        throw std::runtime_error("AddKCov accounting error (Dinitz REUSE): " + std::to_string(pre_k_cov_sensors) + " + " + std::to_string(added_by_kcov) + " != " + std::to_string(((int)(solution.size()))));
+    }
     return pre_k_cov_sensors;
 }
 
@@ -286,7 +292,7 @@ int KCMC_Instance::dinitz_breadth(const int k, const int m, const std::unordered
     bool connectivity_is_sufficient, is_node_disjoint;
     int poi, sentinel, pre_k_cov_sensors, num_path, a_sensor,
         best_path_idx, best_path_votes, best_path_added_sensors, best_path_length,
-        starting_size, shortest_chosen_path_length;
+        starting_size, shortest_chosen_path_length, added_by_kcov;
     std::vector<std::vector<int>> poi_paths, all_paths;
     std::unordered_map<int, std::unordered_set<int>> current_connectivity, poi_is_covered_by_paths, path_cover_pois, votes, original_poi_paths;
     std::unordered_set<int> used_paths;
@@ -466,6 +472,9 @@ int KCMC_Instance::dinitz_breadth(const int k, const int m, const std::unordered
 
     // Run the ADD-KCOV procedure to ensure k-coverage
     pre_k_cov_sensors = ((int)(solution.size()));
-    this->add_kcov(k, inactive_sensors, solution);
+    added_by_kcov = this->add_kcov(k, inactive_sensors, solution);
+    if ((pre_k_cov_sensors + added_by_kcov) != ((int)(solution.size()))) {
+        throw std::runtime_error("AddKCov accounting error (Dinitz BREADTH): " + std::to_string(pre_k_cov_sensors) + " + " + std::to_string(added_by_kcov) + " != " + std::to_string(((int)(solution.size()))));
+    }
     return pre_k_cov_sensors;
 }

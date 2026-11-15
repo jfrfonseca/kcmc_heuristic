@@ -54,7 +54,7 @@ services:
       - ./src:/src:ro
 
   heuristics:
-    command: '/src/run_heuristics.sh'
+    command: '/src/run_heuristics_debug.sh'
     build:
       dockerfile: pre_solver.dockerfile
       context: .

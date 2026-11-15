@@ -8,6 +8,7 @@ ADD_LIBRARY(KCMC_Module
             src/kcmc_instance.cpp
             src/k_coverage.cpp
             src/m_connectivity_greedy.cpp
+            src/heuristic_addkcov.cpp
             src/heuristic_greedy.cpp
             src/m_connectivity_dinitz.cpp
             src/heuristic_dinitz.cpp

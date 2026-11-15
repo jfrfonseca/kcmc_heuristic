@@ -12,5 +12,5 @@ sed -e 's/^KCKC//' \
     -e 's/[KCMEND]/ /g' \
     -e 's/[[:space:]]\+/ /g' -e 's/^ //; s/ $//' \
     /data/instances.csv \
-    | xargs -r -L1 /app/heuristics \
+    | parallel --colsep ' ' --keep-order --halt soon,fail=1 -L1 /app/heuristics {1} {2} {3} {4} {5} {6} {7} {8} {9} \
     > /data/heuristics_results.tsv

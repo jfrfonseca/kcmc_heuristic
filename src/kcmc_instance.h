@@ -8,8 +8,6 @@
 #include <vector>         // vector object
 #include <unordered_set>  // unordered_set object
 #include <unordered_map>  // unordered_map HashMap object
-#include <cmath>          // sqrt, pow
-
 
 #ifndef KCMC_INSTANCE_H
 #define KCMC_INSTANCE_H
@@ -89,6 +87,7 @@ double distance(Placement source, Placement target);
  * If the reference set is a mapping, the search is in its keys.
  */
 bool isin(const std::unordered_map<int, std::unordered_set<int>> &ref, const int item);
+bool isin(const std::unordered_map<int, std::vector<int>> &ref, const int item);
 bool isin(const std::unordered_map<int, int> &ref, const int item);
 bool isin(const std::unordered_set<int> &ref, const int item);
 bool isin(const std::unordered_set<std::string> &ref, const std::string &item);
@@ -115,11 +114,15 @@ T set_merge (T a, T b) {T t(a); t.insert(b.begin(),b.end()); return t;}
 
 std::unordered_set<int> set_diff(const std::unordered_set<int> &left, const std::unordered_set<int> &right);
 std::unordered_set<int> set_diff(const std::vector<int> &left, const std::unordered_set<int> &right);
+std::unordered_set<int> set_diff(const std::unordered_set<int> &left, const std::vector<int> &right);
+std::unordered_set<int> set_diff(const std::unordered_set<int> &left, const std::unordered_map<int,int> &right);
 
 std::unordered_set<int> set_intersection(const std::unordered_set<int> &left, const std::unordered_set<int> &right);
 std::unordered_set<int> set_intersection(const std::unordered_set<int> &left, const std::unordered_map<int,int> &right);
 std::unordered_set<int> set_intersection(const std::unordered_map<int,int> &left, const std::unordered_set<int> &right);
 std::unordered_set<int> set_intersection(const std::vector<int> &left, const std::vector<int> &right);
+std::unordered_set<int> set_intersection(const std::vector<int> &left, const std::unordered_set<int> &right);
+std::unordered_set<int> set_intersection(const std::unordered_set<int> &left, const std::vector<int> &right);
 
 
 /* SETIFY
@@ -289,6 +292,7 @@ class KCMC_Instance {
         // Method to parse the edges of a serialized instance
         int parse_edge(int stage, const std::string& token);
         // Method to add non-visited sensors to achieve k-coverage
+        bool find_shortest_path(std::vector<int> &shortest_path, const int sensor, const std::unordered_set<int> &solution, const std::unordered_set<int> &inactive_sensors);
         int add_kcov(const int k, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
 
         // GREEDY =================================================================================

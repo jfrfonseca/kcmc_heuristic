@@ -47,6 +47,7 @@ std::string stringfy(int length, int value) {
  * A method to determine if a given value is in a given set of values, overloaded for maximum re-usability
  */
 bool isin(const std::unordered_map<int, std::unordered_set<int>> &ref, const int item){return ref.find(item) != ref.end();}
+bool isin(const std::unordered_map<int, std::vector<int>> &ref, const int item){return ref.find(item) != ref.end();}
 bool isin(const std::unordered_map<int, int> &ref, const int item){return ref.find(item) != ref.end();}
 bool isin(const std::unordered_set<int> &ref, const int item){return ref.find(item) != ref.end();}
 bool isin(const std::unordered_set<std::string> &ref, const std::string &item){return ref.find(item) != ref.end();}  // CANNOT BE A POINTER TO THE SET!
@@ -68,6 +69,26 @@ std::unordered_set<int> set_diff(const std::unordered_set<int> &left, const std:
     return remainder;
 }
 std::unordered_set<int> set_diff(const std::vector<int> &left, const std::unordered_set<int> &right) {
+    auto rightend = right.end();
+    std::unordered_set<int> remainder;
+    for (const int &item : left) {
+        if (right.find(item) == rightend) { // If item NOT IN right side
+            remainder.insert(item);
+        }
+    }
+    return remainder;
+}
+std::unordered_set<int> set_diff(const std::unordered_set<int> &left, const std::vector<int> &right) {
+    auto rightend = right.end();
+    std::unordered_set<int> remainder;
+    for (const int &item : left) {
+        if (std::find(right.begin(), right.end(), item) == rightend) { // If item NOT IN right side
+            remainder.insert(item);
+        }
+    }
+    return remainder;
+}
+std::unordered_set<int> set_diff(const std::unordered_set<int> &left, const std::unordered_map<int,int> &right) {
     auto rightend = right.end();
     std::unordered_set<int> remainder;
     for (const int &item : left) {
@@ -109,6 +130,18 @@ std::unordered_set<int> set_intersection(const std::vector<int> &left, const std
         }
     }
     return intersection;
+}
+std::unordered_set<int> set_intersection(const std::vector<int> &left, const std::unordered_set<int> &right) {
+    std::unordered_set<int> intersection;
+    for (const int &item : left) {
+        if (right.find(item) != right.end()) { // If item IN right side
+            intersection.insert(item);
+        }
+    }
+    return intersection;
+}
+std::unordered_set<int> set_intersection(const std::unordered_set<int> &left, const std::vector<int> &right) {
+    return set_intersection(right, left);
 }
 
 /* DISTANCE
@@ -292,73 +325,4 @@ int KCMC_Instance::k_coverage(const int k, const std::unordered_set<int> &inacti
 int KCMC_Instance::k_coverage(const int k, const std::unordered_set<int> &inactive_sensors) {
     std::unordered_set<int> solution;
     return this->k_coverage(k, inactive_sensors, solution);
-}
-
-
-int KCMC_Instance::add_kcov(const int k, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
-
-    // buffers
-    int poi, qt_added=0, most_voted_index, most_voted_votes;
-    std::vector<int> current_coverage, pois_missing_coverage;
-    std::unordered_map<int, int> sensor_votes;  // Map from sensor to its quantity of votes
-
-    // Start a buffer counting, for each poi, how many of the sensors already in the solution cover it
-    // Start a queue of POIs that still need coverage
-    // Return early if no POIs are still in need of coverage
-    current_coverage.clear();
-    current_coverage.resize(this->num_pois);
-    pois_missing_coverage.clear();
-    for (poi = 0; poi < this->num_pois; ++poi) {
-        current_coverage[poi] = (int)(set_intersection(this->poi_sensor[poi], solution).size());
-        // Add to the queue if the POI doesnt have enough coverage
-        if (current_coverage[poi] < k) {pois_missing_coverage.push_back(poi);}
-    }
-    if (pois_missing_coverage.empty()) {return 0;}
-
-    // While there are still POIs in the queue that need coverage
-    while (!pois_missing_coverage.empty()) {
-
-        // Reset the sensor votes for this iteration
-        sensor_votes.clear();
-        most_voted_votes=0;
-        most_voted_index=-1;
-
-        // For each POI in the queue
-        for (const int &poi : pois_missing_coverage) {
-
-            // For each sensor that covers this POI, is not inactive nor is already in the solution
-            for (const int &sensor : this->poi_sensor[poi]) {
-                if (!isin(inactive_sensors, sensor) && !isin(solution, sensor)) {
-
-                    // Add a vote to the sensor
-                    if (sensor_votes.find(sensor) == sensor_votes.end()) {sensor_votes[sensor] = 0;}
-                    sensor_votes[sensor] += 1;
-
-                    // Update the champion
-                    if (sensor_votes[sensor] > most_voted_votes) {
-                        most_voted_votes = sensor_votes[sensor];
-                        most_voted_index = sensor;
-                    }
-                }
-            }
-        }
-        if (most_voted_index == -1) {throw std::runtime_error("No valid sensor found to cover remaining POIs.");}
-
-        // Add the most voted sensor to the solution
-        solution.insert(most_voted_index);
-        qt_added += 1;
-
-        // Update the coverage - the whole coverage, since the sensor might cover many pois
-        current_coverage.clear();
-        current_coverage.resize(this->num_pois);
-        pois_missing_coverage.clear();
-        for (poi = 0; poi < this->num_pois; ++poi) {
-            current_coverage[poi] = (int)(set_intersection(this->poi_sensor[poi], solution).size());
-            // Add to the queue if the POI doesnt have enough coverage
-            if (current_coverage[poi] < k) {pois_missing_coverage.push_back(poi);}
-        }
-        if (pois_missing_coverage.empty()) {return 0;}
-    }
-
-    return qt_added;  // Return the number of sensors added
 }

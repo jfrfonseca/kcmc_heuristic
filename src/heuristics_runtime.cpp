@@ -6,9 +6,7 @@
 #include <queue>      // queue
 #include <iostream>   // cin, cout, endl
 #include <sstream>    // ostringstream
-#include <ctime>      // CPU time functions
 #include <iomanip>    // setfill, setw
-#include <cstring>    // strcpy
 #include <algorithm>  // copy, fill, transform
 #ifdef _WIN32
 #include <windows.h>  // Windows thread CPU time
@@ -18,6 +16,10 @@
 
 // Dependencies from this package
 #include "kcmc_instance.h"  // KCMC Instance class headers, exit_signal_handler
+
+// ./heuristics 10 25 1 300 50 100 164708279 1 1
+// ./heuristics 10 50 1 300 50 100 108645947 3 2
+// ./heuristics 10 25 1 300 50 100 287194219 2 1
 
 
 /* #####################################################################################################################
@@ -86,6 +88,7 @@ void printout_short(
     const int kcmc_m,
     const std::string name_of_applied_heuristic,
     const long duration,
+    const int qt_sensors_for_connectivity,
     std::unordered_set<int> &heuristic_solution
 ) {
     // Prepare the output buffer
@@ -103,12 +106,14 @@ void printout_short(
     // - The name of the current operation
     // - The amount of microsseconds the method needed to run
     // - The number of used installation spots
+    // - The number of used installation spots used directly for M-connectivity, and not those added exclusively for K-coverage
     // - The resulting map of the instance, as a binary of num_sensors bits
     out << instance->key() << "\t"
         << kcmc_k << "\t" << kcmc_m
         << "\t" << name_of_applied_heuristic
         << "\t" << duration
         << "\t" << heuristic_solution.size()
+        << "\t" << qt_sensors_for_connectivity
         << "\t";
     for (const int i : used_sensors) {out << " " << i;}
     out << "\t";
@@ -151,7 +156,7 @@ void printout_short(
 
 
 int main(int argc, char* const argv[]) {
-    if ((argc != 2) && (argc < 9)) { help(argc, argv); }
+    if ((argc < 10) && !(argc == 2 && atoi(argv[1]) == 0)) { help(argc, argv); }
 
     // Registers the signal handlers
     signal(SIGINT, exit_signal_handler);
@@ -166,7 +171,7 @@ int main(int argc, char* const argv[]) {
 #endif
 
     // Buffers
-    int p, s, k, area_s, cov_v, com_r, kcmc_k, kcmc_m, arg_index;
+    int p, s, k, area_s, cov_v, com_r, kcmc_k, kcmc_m, arg_index, qt_sensors_for_connectivity;
     long long seed;
     bool should_raise = false;
     std::unordered_set<int> inactive_sensors, solution, solution_inactive_sensors;
@@ -221,52 +226,52 @@ int main(int argc, char* const argv[]) {
     // GREEDY DKOV
     solution.clear();
     start = thread_cpu_time();
-    instance->greedy_dkov(kcmc_k, kcmc_m, inactive_sensors, solution);
+    qt_sensors_for_connectivity = instance->greedy_dkov(kcmc_k, kcmc_m, inactive_sensors, solution);
     end = thread_cpu_time();
     duration = thread_cpu_elapsed_microseconds(start, end);
-    printout_short(should_raise, instance, kcmc_k, kcmc_m, "greedy_dkov", duration, solution);
+    printout_short(should_raise, instance, kcmc_k, kcmc_m, "greedy_dkov", duration, qt_sensors_for_connectivity, solution);
 
     // GREEDY REUSE
     solution.clear();
     start = thread_cpu_time();
-    instance->greedy_reuse(kcmc_k, kcmc_m, inactive_sensors, solution);
+    qt_sensors_for_connectivity = instance->greedy_reuse(kcmc_k, kcmc_m, inactive_sensors, solution);
     end = thread_cpu_time();
     duration = thread_cpu_elapsed_microseconds(start, end);
-    printout_short(should_raise, instance, kcmc_k, kcmc_m, "greedy_reuse", duration, solution);
+    printout_short(should_raise, instance, kcmc_k, kcmc_m, "greedy_reuse", duration, qt_sensors_for_connectivity, solution);
 
     // GREEDY BREADTH
     solution.clear();
     start = thread_cpu_time();
-    instance->greedy_breadth(kcmc_k, kcmc_m, inactive_sensors, solution);
+    qt_sensors_for_connectivity = instance->greedy_breadth(kcmc_k, kcmc_m, inactive_sensors, solution);
     end = thread_cpu_time();
     duration = thread_cpu_elapsed_microseconds(start, end);
-    printout_short(should_raise, instance, kcmc_k, kcmc_m, "greedy_breadth", duration, solution);
+    printout_short(should_raise, instance, kcmc_k, kcmc_m, "greedy_breadth", duration, qt_sensors_for_connectivity, solution);
 
     // DINITZ =====================================================================================
 
     // DINITZ DKOV
     solution.clear();
     start = thread_cpu_time();
-    instance->dinitz_dkov(kcmc_k, kcmc_m, inactive_sensors, solution);
+    qt_sensors_for_connectivity = instance->dinitz_dkov(kcmc_k, kcmc_m, inactive_sensors, solution);
     end = thread_cpu_time();
     duration = thread_cpu_elapsed_microseconds(start, end);
-    printout_short(should_raise, instance, kcmc_k, kcmc_m, "dinitz_dkov", duration, solution);
+    printout_short(should_raise, instance, kcmc_k, kcmc_m, "dinitz_dkov", duration, qt_sensors_for_connectivity, solution);
 
     // DINITZ REUSE
     solution.clear();
     start = thread_cpu_time();
-    instance->dinitz_reuse(kcmc_k, kcmc_m, inactive_sensors, solution);
+    qt_sensors_for_connectivity = instance->dinitz_reuse(kcmc_k, kcmc_m, inactive_sensors, solution);
     end = thread_cpu_time();
     duration = thread_cpu_elapsed_microseconds(start, end);
-    printout_short(should_raise, instance, kcmc_k, kcmc_m, "dinitz_reuse", duration, solution);
+    printout_short(should_raise, instance, kcmc_k, kcmc_m, "dinitz_reuse", duration, qt_sensors_for_connectivity, solution);
 
     // DINITZ BREADTH
     solution.clear();
     start = thread_cpu_time();
-    instance->dinitz_breadth(kcmc_k, kcmc_m, inactive_sensors, solution);
+    qt_sensors_for_connectivity = instance->dinitz_breadth(kcmc_k, kcmc_m, inactive_sensors, solution);
     end = thread_cpu_time();
     duration = thread_cpu_elapsed_microseconds(start, end);
-    printout_short(should_raise, instance, kcmc_k, kcmc_m, "dinitz_breadth", duration, solution);
+    printout_short(should_raise, instance, kcmc_k, kcmc_m, "dinitz_breadth", duration, qt_sensors_for_connectivity, solution);
 
     return 0;
 }

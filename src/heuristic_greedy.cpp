@@ -16,19 +16,22 @@
 int KCMC_Instance::greedy_dkov(const int k, const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
 
     // Local buffers
-    int num_paths, p, missing_coverage, pre_k_cov_sensors;
+    int num_paths, pre_k_cov_sensors, added_by_kcov;
     std::unordered_set<int> set_used_sensors, poi_covering_sensors, pois_missing_coverage;
 
     // We run the greedy M-connectivity normally
     solution.clear();
     num_paths = this->m_connectivity_greedy(m, inactive_sensors, solution);
     if (num_paths >= LARGE_NUMBER) {
-        throw std::runtime_error("Failed to find " + std::to_string(m) + " paths for POI " + std::to_string((num_paths/LARGE_NUMBER)-1) + " (only found " + std::to_string(num_paths%LARGE_NUMBER) + ")");
+        throw std::runtime_error(this->key() + " GREEDY DKOV Failed to find " + std::to_string(m) + " paths for POI " + std::to_string((num_paths/LARGE_NUMBER)-1) + " (only found " + std::to_string(num_paths%LARGE_NUMBER) + ")");
     }
 
     // Run the ADD-KCOV procedure to ensure k-coverage
     pre_k_cov_sensors = ((int)(solution.size()));
-    this->add_kcov(k, inactive_sensors, solution);
+    added_by_kcov = this->add_kcov(k, inactive_sensors, solution);
+    if ((pre_k_cov_sensors + added_by_kcov) != ((int)(solution.size()))) {
+        throw std::runtime_error("AddKCov accounting error (Greedy DKOV): " + std::to_string(pre_k_cov_sensors) + " + " + std::to_string(added_by_kcov) + " != " + std::to_string(((int)(solution.size()))));
+    }
     return pre_k_cov_sensors;
 }
 
@@ -43,7 +46,7 @@ int KCMC_Instance::greedy_dkov(const int k, const int m, const std::unordered_se
 int KCMC_Instance::greedy_reuse(int k, int m, const std::unordered_set<int> &inactive_sensors, int path_increase_tolerance, std::unordered_set<int> &solution) {
 
     // Local buffers
-    int num_paths, paths_found, path_end, a_poi, active_covering_sensors, add_sensor, pre_k_cov_sensors;
+    int num_paths, paths_found, path_end, a_poi, added_by_kcov, pre_k_cov_sensors;
     std::vector<int> inv_frequency_array(this->num_sensors), predecessors(this->num_sensors);
 
     // First we clear out the output buffer
@@ -96,8 +99,11 @@ int KCMC_Instance::greedy_reuse(int k, int m, const std::unordered_set<int> &ina
 
     // Run the ADD-KCOV procedure to ensure k-coverage
     for (const auto &sensor : voting_results) {solution.insert(sensor.first);}
-    pre_k_cov_sensors = (int)(solution.size());
-    this->add_kcov(k, inactive_sensors, solution);
+    pre_k_cov_sensors = ((int)(solution.size()));
+    added_by_kcov = this->add_kcov(k, inactive_sensors, solution);
+    if ((pre_k_cov_sensors + added_by_kcov) != ((int)(solution.size()))) {
+        throw std::runtime_error("AddKCov accounting error (Greedy Reuse/Breadth): " + std::to_string(pre_k_cov_sensors) + " + " + std::to_string(added_by_kcov) + " != " + std::to_string(((int)(solution.size()))));
+    }
     return pre_k_cov_sensors;
 }
 

@@ -2,8 +2,6 @@
 
 rm -rf /data/isomorphism_validation.csv
 rm -rf /data/instances_validated.csv
-rm -rf /data/cx2
-mkdir -p /data/cx2
 
 # Run the isomorphism validator
 /app/isomorphism_validator /data/instances.csv > /data/isomorphism_validation.csv
@@ -18,5 +16,5 @@ sed -e 's/^KCKC//' \
     -e 's/[KCMEND]/ /g' \
     -e 's/[[:space:]]\+/ /g' -e 's/^ //; s/ $//' \
     /data/instances.csv \
-    | xargs -r -L1 /app/instance_validator \
+    | parallel --colsep ' ' --keep-order --halt soon,fail=1 -L1 /app/instance_validator {1} {2} {3} {4} {5} {6} {7} {8} {9} \
     > /data/instances_validated.csv
