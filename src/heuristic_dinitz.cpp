@@ -19,7 +19,7 @@
  * Use AdKCov to add sensors to the solution until every POI has enough coverage.
  * The sensors in the paths chosen, plus the added sensors for k-coverage, are the heuristically-chosen minimal set.
  */
-int KCMC_Instance::dinitz_dkov(const int k, const int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
+int KCMC_Instance::dinitz_dkov(const int k, const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
 
     // Local buffers
     int poi, sentinel, pre_k_cov_sensors, num_path;
@@ -83,7 +83,7 @@ int KCMC_Instance::dinitz_dkov(const int k, const int m, std::unordered_set<int>
  * Use AdKCov to add sensors to the solution until every POI has enough coverage.
  * The sensors in the paths chosen, plus the added sensors for k-coverage, are the heuristically-chosen minimal set.
  */
-int KCMC_Instance::dinitz_reuse(const int k, const int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
+int KCMC_Instance::dinitz_reuse(const int k, const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
 
     // Local buffers
     bool connectivity_is_sufficient, is_node_disjoint;
@@ -280,7 +280,7 @@ int KCMC_Instance::dinitz_reuse(const int k, const int m, std::unordered_set<int
  * Use AdKCov to add sensors to the solution until every POI has enough coverage.
  * The sensors in the paths chosen, plus the added sensors for k-coverage, are the heuristically-chosen minimal set.
  */
-int KCMC_Instance::dinitz_breadth(const int k, const int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
+int KCMC_Instance::dinitz_breadth(const int k, const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
 
     // Local buffers
     bool connectivity_is_sufficient, is_node_disjoint;

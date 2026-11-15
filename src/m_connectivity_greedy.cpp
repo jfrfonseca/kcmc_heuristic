@@ -54,7 +54,7 @@ int KCMC_Instance::greedy_find_path(const int poi_number, std::unordered_set<int
 /** M-Connectivity by the Greedy Heuristic
  * Gets the list of used sensors needed to get m-connectivity by the GREEDY heuristic.
  */
-int KCMC_Instance::m_connectivity_greedy(const int m, std::unordered_set<int> &inactive_sensors, std::unordered_map<int, int> &voting_results, const int path_increase_tolerance) {
+int KCMC_Instance::m_connectivity_greedy(const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_map<int, int> &voting_results, const int path_increase_tolerance) {
 
     // Clear the set of active sensors
     voting_results.clear();
@@ -142,7 +142,7 @@ int KCMC_Instance::m_connectivity_greedy(const int m, std::unordered_set<int> &i
 }
 
 
-int KCMC_Instance::m_connectivity_greedy(const int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &all_used_sensors, const int path_increase_tolerance) {
+int KCMC_Instance::m_connectivity_greedy(const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &all_used_sensors, const int path_increase_tolerance) {
 
     // Buffers
     int result;
@@ -163,6 +163,6 @@ int KCMC_Instance::m_connectivity_greedy(const int m, std::unordered_set<int> &i
 }
 
 
-int KCMC_Instance::m_connectivity_greedy(const int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &all_used_sensors) {
+int KCMC_Instance::m_connectivity_greedy(const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &all_used_sensors) {
     return this->m_connectivity_greedy(m, inactive_sensors, all_used_sensors, -1);  // No tolerance for path increases
 }

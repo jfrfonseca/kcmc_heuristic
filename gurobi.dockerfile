@@ -1,10 +1,9 @@
-# USING GUROBI IMAGE
-FROM gurobi/python:9.1.2
+# USING PYTHON 3.13
+# USING DEBIAN 12 "BOOKWORM" OS (SLIM VERSION)
+FROM gurobi/python:13.0.3_3.13
 
-# Install GNU PARALLEL & CLEANUP
-RUN apt-get update \
- && apt-get install -y parallel \
- && apt-get -y autoremove && rm -rf /var/lib/apt/lists/*
+# Get and add the GUROBI LICENSE FILE
+ARG GUROBI_LICENSE_FILE
+ADD $GUROBI_LICENSE_FILE /opt/gurobi/gurobi.lic
+ENV GRB_LICENSE_FILE=/opt/gurobi/gurobi.lic
 
-# Install python dependencies
-RUN pip install --no-cache-dir boto3 simplejson ijson

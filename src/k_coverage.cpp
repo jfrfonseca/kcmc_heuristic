@@ -5,7 +5,6 @@
 
 
 // STDLib dependencies
-#include <limits>     // getline
 #include <string>     // string
 #include <iostream>   // cout, endl, cerr
 #include <sstream>    // ostringstream
@@ -47,12 +46,12 @@ std::string stringfy(int length, int value) {
 /* ISIN (IS IN)
  * A method to determine if a given value is in a given set of values, overloaded for maximum re-usability
  */
-bool isin(std::unordered_map<int, std::unordered_set<int>> &ref, const int item){return ref.find(item) != ref.end();}
-bool isin(std::unordered_map<int, int> &ref, const int item){return ref.find(item) != ref.end();}
-bool isin(std::unordered_set<int> &ref, const int item){return ref.find(item) != ref.end();}
-bool isin(std::unordered_set<std::string> &ref, const std::string &item){return ref.find(item) != ref.end();}  // CANNOT BE A POINTER TO THE SET!
-bool isin(std::vector<int> &ref, const int item){return std::find(ref.begin(), ref.end(), item) != ref.end();}
-bool isin(std::vector<int> *ref, const int item){return std::find(ref->begin(), ref->end(), item) != ref->end();}
+bool isin(const std::unordered_map<int, std::unordered_set<int>> &ref, const int item){return ref.find(item) != ref.end();}
+bool isin(const std::unordered_map<int, int> &ref, const int item){return ref.find(item) != ref.end();}
+bool isin(const std::unordered_set<int> &ref, const int item){return ref.find(item) != ref.end();}
+bool isin(const std::unordered_set<std::string> &ref, const std::string &item){return ref.find(item) != ref.end();}  // CANNOT BE A POINTER TO THE SET!
+bool isin(const std::vector<int> &ref, const int item){return std::find(ref.begin(), ref.end(), item) != ref.end();}
+bool isin(const std::vector<int> *ref, const int item){return std::find(ref->begin(), ref->end(), item) != ref->end();}
 
 
 /* SET DIFF
@@ -196,67 +195,17 @@ int KCMC_Instance::rank(std::vector<int> &poi_rank, std::vector<int> &sensor_ran
  */
 
 
-/** K-Coverage Validator
- * Very trivial k-coverage validator
- */
-int KCMC_Instance::k_coverage(const int k, std::unordered_set<int> &inactive_sensors) {
-    // Base case
-    if (k < 1){return -1;}
-
-    // Start buffers
-    unsigned long active_coverage;
-
-    // For each POI, count its coverage, returning and error if insufficient
-    for (int n_poi=0; n_poi < this->num_pois; n_poi++) {
-        active_coverage = set_diff(this->poi_sensor[n_poi], inactive_sensors).size();
-        if (active_coverage < k) {
-            return (n_poi*LARGE_NUMBER)+(int)(active_coverage);
-        }
-    }
-
-    // Success in each and every POI!
-    return -1;
-}
-
-
-/** K-Coverage Validator that also returns the used sensors in k coverage
- * Very trivial k-coverage validator
- */
-int KCMC_Instance::k_coverage(const int k, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
-
-    // Base case
-    if (k < 1){return -1;}
-
-    // Start buffers
-    std::unordered_set<int> poi_solution;
-    unsigned long active_coverage;
-
-    // For each POI, count its coverage, returning and error if insufficient. Also note all used sensors
-    solution.clear();
-    for (int n_poi=0; n_poi < this->num_pois; n_poi++) {
-        poi_solution = set_diff(this->poi_sensor[n_poi], inactive_sensors);
-        active_coverage = poi_solution.size();
-        solution = set_merge(solution, poi_solution);
-        if (active_coverage < k) {
-            return (n_poi*LARGE_NUMBER)+(int)(active_coverage);
-        }
-    }
-
-    // Success in each and every POI!
-    return -1;
-}
-
-
 /** LEVEL-GRAPH ALGORITM
  * Sets in each active sensor its level, that is the lowest distance to a sink using only active sensors
  */
-int KCMC_Instance::compute_level_graph(std::vector<int> &level_graph, std::unordered_set<int> &inactive_sensors) {
+int KCMC_Instance::compute_level_graph(std::vector<int> &level_graph, std::unordered_set<int> &visited, const std::unordered_set<int> &inactive_sensors) {
     /* Sets the lowest distance in hops from each active sensor to the nearest sink using only active sensors
      */
 
     // Reused buffers
     int level = 0;
-    std::unordered_set<int> visited, work_set, next_set;
+    std::unordered_set<int> work_set, next_set;
+    visited.clear();
 
     // Get the set of active neighbors of sinks. Set each neighbor's level to 0
     for (const auto &a_sink : this->sink_sensor) {
@@ -295,9 +244,58 @@ int KCMC_Instance::compute_level_graph(std::vector<int> &level_graph, std::unord
     // Return the max level found
     return level;
 }
+int KCMC_Instance::compute_level_graph(std::vector<int> &level_graph, const std::unordered_set<int> &inactive_sensors) {
+    std::unordered_set<int> visited;
+    return this->compute_level_graph(level_graph, visited, inactive_sensors);
+}
 
 
-int KCMC_Instance::add_kcov(const int k, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
+/** K-Coverage Validator
+ * Computes the level-graph without using any of the inactive sensors
+ * Checks if every POI has at aleast K sensors that cover it and can reach the sink
+ * If insufficient, encode the POI and return it as an error
+ * Adds the set of reacheable poi-covering sensors to the solution (even if its larger than K)
+ * If sufficient coverage for all POIs, returns the flag INVALID_PREVIOUS_POI
+ *   and the variable solution has the poi-covering active & reacheable sensors
+ */
+int KCMC_Instance::k_coverage(const int k, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
+
+    // Base case
+    if (k < 1){return INVALID_PREVIOUS_POI;}
+
+    // Buffers
+    unsigned long active_coverage;
+    std::unordered_set<int> reachable_sensors, poi_covering_reacheable_sensors;
+    solution.clear();
+
+    // Create the level graph
+    std::vector<int> level_graph(this->num_sensors, INVALID_PREVIOUS_POI);
+    this->compute_level_graph(level_graph, reachable_sensors, inactive_sensors);
+
+    // For each POI, get the set of reachable sensors that cover the POI
+    for (int n_poi=0; n_poi < this->num_pois; n_poi++) {
+        poi_covering_reacheable_sensors = set_intersection(this->poi_sensor[n_poi], reachable_sensors);
+        active_coverage = poi_covering_reacheable_sensors.size();
+
+        // If insufficient coverage, return the failure
+        if (active_coverage < k) {
+            return (n_poi*LARGE_NUMBER)+(int)(active_coverage);
+        }
+
+        // Add to the solution
+        solution = set_merge(solution, poi_covering_reacheable_sensors);
+    }
+
+    // Success in each and every POI!
+    return INVALID_PREVIOUS_POI;
+}
+int KCMC_Instance::k_coverage(const int k, const std::unordered_set<int> &inactive_sensors) {
+    std::unordered_set<int> solution;
+    return this->k_coverage(k, inactive_sensors, solution);
+}
+
+
+int KCMC_Instance::add_kcov(const int k, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
 
     // buffers
     int poi, qt_added=0, most_voted_index, most_voted_votes;

@@ -42,6 +42,10 @@ It will result in a first line of the file instances.csv that will be automatica
 You must also verify the printed results to check that all generated instances are unique (all lines are different).
 That can be seen by the first value printed after the string "LINES COUNT", that must always be 1
 
+One-Liner to recompile and run
+```bash
+docker compose down ; docker compose run compiler ; docker compose run instance_generator ; docker compose down
+```
 
 ## Instance Validator
 
@@ -80,7 +84,7 @@ You can check that all instances are generated equally every time by checking th
 In every execution with the same parameters, the same instance will be generated with the same HASH, and the same CX2 file will be generated.
 
 
-## Heuristics
+## Heuristics (Local)
 
 Run the heuristics locally with the following commands:
 
@@ -96,6 +100,45 @@ This command requires that the heuristis have been computed and that the CX2 fil
 ```bash
 python src/kcmc_instance.py data/instances.csv
 ```
+
+## Cloud Setup
+- Create a Google Cloud Platform project. In this case it is "kcmc-2026"
+    - Set the billing account
+- Install the Google Cloud Command-Line Utilities (`gcloud` command)
+- Log-In with the command `gcloud auth login`
+- Set the project with the command `gcloud config set project kcmc-2026`
+- Log-In with the command `gcloud auth application-default login`
+- Log-In with the command `gcloud auth application-default set-quota-project kcmc-2026`
+- Create a Google Cloud Artifacts Registry named "kcmc" with the command:
+```bash
+gcloud artifacts repositories create kcmc `
+  --repository-format=docker `
+  --location=southamerica-east1 `
+  --project=kcmc-2026
+```
+- This can later be deleted with the command
+```bash
+gcloud artifacts repositories delete kcmc `
+  --location=southamerica-east1 `
+  --project=kcmc-2026
+```
+- The URL of the repo will be something like `southamerica-east1-docker.pkg.dev/kcmc-2026/kcmc`
+    - You can also check it with the command `gcloud artifacts repositories describe kcmc --project=kcmc-2026 --location=southamerica-east1`
+
+## Heuristics (Cloud)
+> First perform the Cloud Setup
+
+- Build the image with the command:
+```bash
+CALL gcloud builds submit `
+  --project=kcmc-2026 --region=southamerica-east1  ^
+  --gcs-log-dir=gs://kcmc-2026-builds/logs ^
+  --gcs-source-staging-dir=gs://kcmc-2026-builds/staging ^
+  --tag southamerica-east1-docker.pkg.dev/kcmc-2026/kcmc/heuristics:latest .
+```
+
+
+## Optimizer (Local)
 
 
 

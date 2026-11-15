@@ -6,10 +6,15 @@
 #include <queue>      // queue
 #include <iostream>   // cin, cout, endl
 #include <sstream>    // ostringstream
-#include <chrono>     // time functions
+#include <ctime>      // CPU time functions
 #include <iomanip>    // setfill, setw
 #include <cstring>    // strcpy
 #include <algorithm>  // copy, fill, transform
+#ifdef _WIN32
+#include <windows.h>  // Windows thread CPU time
+#else
+#include <time.h>     // POSIX thread CPU time
+#endif
 
 // Dependencies from this package
 #include "kcmc_instance.h"  // KCMC Instance class headers, exit_signal_handler
@@ -18,6 +23,60 @@
 /* #####################################################################################################################
  * RUNTIME
  * */
+
+#ifdef _WIN32
+using ThreadCpuTime = unsigned long long;
+
+inline ThreadCpuTime thread_cpu_time() {
+    FILETIME creation, exit, kernel, user;
+    if (!GetThreadTimes(
+        GetCurrentThread(),
+        &creation,
+        &exit,
+        &kernel,
+        &user
+    )) {
+        return 0;
+    }
+
+    ULARGE_INTEGER kernel_time, user_time;
+    kernel_time.LowPart = kernel.dwLowDateTime;
+    kernel_time.HighPart = kernel.dwHighDateTime;
+    user_time.LowPart = user.dwLowDateTime;
+    user_time.HighPart = user.dwHighDateTime;
+    return kernel_time.QuadPart + user_time.QuadPart;
+}
+
+inline long thread_cpu_elapsed_microseconds(ThreadCpuTime start, ThreadCpuTime end) {
+    return end >= start ? static_cast<long>((end - start) / 10) : 0;
+}
+#else
+using ThreadCpuTime = timespec;
+
+inline ThreadCpuTime thread_cpu_time() {
+    ThreadCpuTime time;
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time) != 0) {
+        time.tv_sec = 0;
+        time.tv_nsec = 0;
+    }
+    return time;
+}
+
+inline long thread_cpu_elapsed_microseconds(ThreadCpuTime start, ThreadCpuTime end) {
+    long long elapsed_seconds = static_cast<long long>(end.tv_sec) - start.tv_sec;
+    long long elapsed_nanoseconds = static_cast<long long>(end.tv_nsec) - start.tv_nsec;
+    if (elapsed_nanoseconds < 0) {
+        elapsed_seconds -= 1;
+        elapsed_nanoseconds += 1000000000LL;
+    }
+    if (elapsed_seconds < 0) {
+        return 0;
+    }
+    return static_cast<long>(
+        elapsed_seconds * 1000000LL + elapsed_nanoseconds / 1000LL
+    );
+}
+#endif
 
 
 void printout_short(
@@ -113,13 +172,10 @@ int main(int argc, char* const argv[]) {
     std::unordered_set<int> inactive_sensors, solution, solution_inactive_sensors;
     KCMC_Instance* instance = nullptr;
 
-    // Prepare the clock buffers
-    using RuntimeClock = std::chrono::steady_clock;
-    using MicrosRep = std::chrono::microseconds::rep;
-
-    auto start = RuntimeClock::now();
-    auto end = RuntimeClock::now();
-    MicrosRep duration = 0;
+    // Prepare the thread CPU clock buffers
+    ThreadCpuTime start = thread_cpu_time();
+    ThreadCpuTime end = start;
+    long duration = 0;
 
     p = atoi(argv[1]);
     if (p == 0) {
@@ -164,52 +220,52 @@ int main(int argc, char* const argv[]) {
 
     // GREEDY DKOV
     solution.clear();
-    start = RuntimeClock::now();
+    start = thread_cpu_time();
     instance->greedy_dkov(kcmc_k, kcmc_m, inactive_sensors, solution);
-    end = RuntimeClock::now();
-    duration = std::max<MicrosRep>(0, std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+    end = thread_cpu_time();
+    duration = thread_cpu_elapsed_microseconds(start, end);
     printout_short(should_raise, instance, kcmc_k, kcmc_m, "greedy_dkov", duration, solution);
 
     // GREEDY REUSE
     solution.clear();
-    start = RuntimeClock::now();
+    start = thread_cpu_time();
     instance->greedy_reuse(kcmc_k, kcmc_m, inactive_sensors, solution);
-    end = RuntimeClock::now();
-    duration = std::max<MicrosRep>(0, std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+    end = thread_cpu_time();
+    duration = thread_cpu_elapsed_microseconds(start, end);
     printout_short(should_raise, instance, kcmc_k, kcmc_m, "greedy_reuse", duration, solution);
 
     // GREEDY BREADTH
     solution.clear();
-    start = RuntimeClock::now();
+    start = thread_cpu_time();
     instance->greedy_breadth(kcmc_k, kcmc_m, inactive_sensors, solution);
-    end = RuntimeClock::now();
-    duration = std::max<MicrosRep>(0, std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+    end = thread_cpu_time();
+    duration = thread_cpu_elapsed_microseconds(start, end);
     printout_short(should_raise, instance, kcmc_k, kcmc_m, "greedy_breadth", duration, solution);
 
     // DINITZ =====================================================================================
 
     // DINITZ DKOV
     solution.clear();
-    start = RuntimeClock::now();
+    start = thread_cpu_time();
     instance->dinitz_dkov(kcmc_k, kcmc_m, inactive_sensors, solution);
-    end = RuntimeClock::now();
-    duration = std::max<MicrosRep>(0, std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+    end = thread_cpu_time();
+    duration = thread_cpu_elapsed_microseconds(start, end);
     printout_short(should_raise, instance, kcmc_k, kcmc_m, "dinitz_dkov", duration, solution);
 
     // DINITZ REUSE
     solution.clear();
-    start = RuntimeClock::now();
+    start = thread_cpu_time();
     instance->dinitz_reuse(kcmc_k, kcmc_m, inactive_sensors, solution);
-    end = RuntimeClock::now();
-    duration = std::max<MicrosRep>(0, std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+    end = thread_cpu_time();
+    duration = thread_cpu_elapsed_microseconds(start, end);
     printout_short(should_raise, instance, kcmc_k, kcmc_m, "dinitz_reuse", duration, solution);
 
     // DINITZ BREADTH
     solution.clear();
-    start = RuntimeClock::now();
+    start = thread_cpu_time();
     instance->dinitz_breadth(kcmc_k, kcmc_m, inactive_sensors, solution);
-    end = RuntimeClock::now();
-    duration = std::max<MicrosRep>(0, std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
+    end = thread_cpu_time();
+    duration = thread_cpu_elapsed_microseconds(start, end);
     printout_short(should_raise, instance, kcmc_k, kcmc_m, "dinitz_breadth", duration, solution);
 
     return 0;

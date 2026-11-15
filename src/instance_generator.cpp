@@ -26,12 +26,15 @@
  * */
 
 
+// ./instance_generator 10 25 1 300 50 100 0 1 1
+// ./instance_generator 10 25 1 300 50 100 12345678 1 1
+// ./instance_generator 10 25 1 300 50 100 164708279 1 1
 void help(int argc, char* const argv[]) {
     std::cout << "RECEIVED LINE (" << argc << "): ";
     for (int i=0; i<argc; i++) {std::cout << argv[i] << " ";}
     std::cout << std::endl;
     std::cout << "Please, use the correct input for the KCMC instance generator:" << std::endl << std::endl;
-    std::cout << "./instance_generator <p> <s> <k> <area_s> <cov_v> <com_r> <seed>+" << std::endl;
+    std::cout << "./instance_validator <p> <s> <k> <area_s> <cov_v> <com_r> <seed> <kcmc_k> <kcmc_m>" << std::endl;
     std::cout << "  where:" << std::endl << std::endl;
     std::cout << "p > 0 is the number of POIs to be randomly generated" << std::endl;
     std::cout << "s > 0 is the number of Sensors to be generated" << std::endl;
@@ -39,12 +42,9 @@ void help(int argc, char* const argv[]) {
     std::cout << "area > 0.0 is the int length of the square area where features will be placed" << std::endl;
     std::cout << "cov_r > 0.0 is the int radius around a Sensor where it can cover POIs" << std::endl;
     std::cout << "com_r > 0.0 is the int radius around a Sensor where it can communicate with other Sensors or Sinks" << std::endl << std::endl;
-    std::cout << "seed is an integer number that is used as seed of the PRNG." << std::endl;
-    std::cout << "++ If more than one seed is provided, many instances will be generated" << std::endl;
-    std::cout << "++ If a single instance is provided, its de-serialization will be tested" << std::endl;
-    std::cout << "There is also fail-safe mode when the seed is 0" << std::endl;
-    std::cout << "./instance_generator <p> <s> <k> <area_s> <cov_v> <com_r> 0 <kcmc_k> <kcmc_m>" << std::endl;
-    std::cout << "In this case, the program will generate an instance using the fail-safe mode with the specified <kcmc_k> and <kcmc_m>" << std::endl;
+    std::cout << "seed is an integer number that is used as seed of the PRNG. If the seed is 0, there will be made " + std::to_string(MAX_GENERATION_ATTEMPTS) + " attempts at finding a seed for a valid instance" << std::endl;
+    std::cout << "kcmc_k > 0 is the K parameter for the KCMC problem" << std::endl;
+    std::cout << "kcmc_m > 0 is the M parameter for the KCMC problem" << std::endl;
     exit(0);
 }
 
@@ -55,7 +55,7 @@ int main(int argc, char* const argv[]) {
 
     /* Prepare Buffers */
     bool success;
-    int i, num_pois, num_sensors, num_sinks, area_side, coverage_radius, communication_radius, kcmc_k, kcmc_m;
+    int num_pois, num_sensors, num_sinks, area_side, coverage_radius, communication_radius, kcmc_k, kcmc_m;
     long long random_seed, previous_seed;
     std::unordered_set<int> emptyset, ignoredset;
 
@@ -66,81 +66,77 @@ int main(int argc, char* const argv[]) {
     area_side   = atoi(argv[4]);
     coverage_radius = atoi(argv[5]);
     communication_radius = atoi(argv[6]);
+    random_seed = atoll(argv[7]);
+    kcmc_k = atoi(argv[8]);
+    kcmc_m = atoi(argv[9]);
+    if (kcmc_k <= 0 || kcmc_m <= 0) {throw std::invalid_argument("Invalid KCMC_K or KCMC_M parameters.");}
 
     // Get a random previous seed
     srand(time(NULL) + getpid());  // Diferent seed in each run for each process
     previous_seed = 100000000 + std::abs((rand() % 100000000)) + std::abs((rand() % 100000000));  // LARGE but random-er number
 
-    for (i=7; i<argc; i++) {
-        random_seed = atoll(argv[i]);
+    // MODE WHERE WE HAVE TO FIND A VALID INSTANCE (no seed given)
+    if (random_seed == 0) {
 
-        // MODE WHERE WE HAVE TO FIND A VALID INSTANCE (no seed given)
-        if (random_seed == 0) {
+        // Try many times until get a valid instance
+        for (int attempt = 0; attempt < MAX_GENERATION_ATTEMPTS; attempt++) {  // MANY ATTEMPTS!
 
-            // Read K and M
-            kcmc_k = atoi(argv[i+1]);
-            kcmc_m = atoi(argv[i+2]);
-            i += 2;
+            // Update the random seed
+            random_seed = previous_seed + std::abs((rand() % 100000)) + 7;
 
-            // Try many times until get a valid instance
-            for (int attempt = 0; attempt < MAX_GENERATION_ATTEMPTS; attempt++) {  // MANY ATTEMPTS!
+            // Try with the current random seed
+            success = false;
+            auto *instance = new KCMC_Instance(num_pois, num_sensors, num_sinks,
+                                                area_side, coverage_radius, communication_radius,
+                                                random_seed);
 
-                // Update the random seed
-                random_seed = previous_seed + std::abs((rand() % 100000)) + 7;
-
-                // Try with the current random seed
-                success = false;
-                auto *instance = new KCMC_Instance(num_pois, num_sensors, num_sinks,
-                                                   area_side, coverage_radius, communication_radius,
-                                                   random_seed);
-
-                // If the instance is valid, stop trying and print it
-                if (instance->validate(false, kcmc_k, kcmc_m, USE_GREEDY_TO_GENERATE_INSTANCES)) {
-                    success = true;
-                    printf("KCMC;%s;END | (K%dM%d)\n", instance->key().c_str(), kcmc_k, kcmc_m);
-                    attempt = 2*MAX_GENERATION_ATTEMPTS;
-                    break;
-                }
-            }
-
-            // Raise an error if we were unable to generate a valid instance
-            if (!success) {
-                throw std::runtime_error(
-                    "UNABLE TO GENERATE VALID INSTANCE WITH PARAMETERS " +
-                    std::to_string(num_pois) + " " +
-                    std::to_string(num_sensors) + " " +
-                    std::to_string(num_sinks) + " " +
-                    std::to_string(area_side) + " " +
-                    std::to_string(coverage_radius) + " " +
-                    std::to_string(communication_radius) + " 0 " +
-                    std::to_string(kcmc_k) + " " +
-                    std::to_string(kcmc_m));
-                }
-
-        }
-
-        // MODE WHERE A SEED IS PROVIDED AND WE MUST COMPUTE THE INSTANCE FROM IT AND TEST IT
-        else {
-            try {
-                auto *instance = new KCMC_Instance(num_pois, num_sensors, num_sinks,
-                                                   area_side, coverage_radius, communication_radius,
-                                                   random_seed);
-                printf("%s\n", instance->serialize().c_str());
-
-                /* FOR VERIFICATION */
-                if (argc == 8) {
-                    std::string serialized_instance = instance->serialize();
-                    auto *new_instance = new KCMC_Instance(serialized_instance);
-                    if (new_instance->serialize() == instance->serialize()) {
-                        printf("%s\nEQUAL\n", new_instance->serialize().c_str());
-                    } else { throw std::runtime_error("NOT EQUAL!"); }
-                }
-
-            } catch (const std::exception &exc) {
-                if (argc == 8) { throw exc; }  // Only throw the exception if we're in DEBUG mode
-                fprintf(stderr, "%lld\t%s\n", random_seed, exc.what());
+            // If the instance is valid, stop trying and print it
+            if (instance->validate(false, kcmc_k, kcmc_m, USE_GREEDY_TO_GENERATE_INSTANCES)) {
+                success = true;
+                printf("KCMC;%s;END | (K%dM%d)\n", instance->key().c_str(), kcmc_k, kcmc_m);
+                attempt = 2*MAX_GENERATION_ATTEMPTS;
+                break;
             }
         }
+
+        // Raise an error if we were unable to generate a valid instance
+        if (!success) {
+            throw std::runtime_error(
+                "UNABLE TO GENERATE VALID INSTANCE IN " + std::to_string(MAX_GENERATION_ATTEMPTS) + " ATTEMPTS WITH PARAMETERS " +
+                std::to_string(num_pois) + " " +
+                std::to_string(num_sensors) + " " +
+                std::to_string(num_sinks) + " " +
+                std::to_string(area_side) + " " +
+                std::to_string(coverage_radius) + " " +
+                std::to_string(communication_radius) + " 0 " +
+                std::to_string(kcmc_k) + " " +
+                std::to_string(kcmc_m));
+            }
+
+    }
+
+    // Validate the serialization and de-serialization of the instance with the found seed
+    try {
+        auto *instance = new KCMC_Instance(num_pois, num_sensors, num_sinks,
+                                            area_side, coverage_radius, communication_radius,
+                                            random_seed);
+        //printf("%s\n", instance->serialize().c_str());
+
+        /* FOR VERIFICATION OF SERIALIZATION AND DE-SERIALIZATION */
+        if (argc == 8) {
+            std::string serialized_instance = instance->serialize();
+            auto *new_instance = new KCMC_Instance(serialized_instance);
+            if (new_instance->serialize() == instance->serialize()) {
+                printf("%s\nEQUAL\n", new_instance->serialize().c_str());
+            } else { throw std::runtime_error("NOT EQUAL!"); }
+        }
+
+        // Validate the instance
+        instance->validate(true, kcmc_k, kcmc_m, USE_GREEDY_TO_GENERATE_INSTANCES);
+
+    } catch (const std::exception &exc) {
+        if (argc == 8) { throw exc; }  // Only throw the exception if we're in DEBUG mode
+        fprintf(stderr, "%lld\t%s\n", random_seed, exc.what());
     }
 
     return (0);

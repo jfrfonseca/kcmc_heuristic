@@ -427,10 +427,10 @@ std::string KCMC_Instance::to_cx2() {
 
 
 bool KCMC_Instance::validate(const bool raise, const int k, const int m,
-                             std::unordered_set<int> &inactive_sensors,
+                             const std::unordered_set<int> &inactive_sensors,
                              std::unordered_set<int> &k_used_sensors,
                              std::unordered_set<int> &m_used_sensors,
-                             bool use_greedy) {
+                             const bool use_greedy) {
     int valid, invalid_poi, invalid_result;
     std::string key = this->key(), notice;
     if (use_greedy) { notice = "GREEDY"; } else { notice = "DINITZ"; }
@@ -441,7 +441,7 @@ bool KCMC_Instance::validate(const bool raise, const int k, const int m,
         if (!raise) { return false; }
         invalid_poi = (int)(valid / LARGE_NUMBER);
         invalid_result = (int)(valid % LARGE_NUMBER);
-        throw std::runtime_error("INVALID INSTANCE " + key + "! (INSUFFICIENT COVERAGE '" + notice + "' -> p" + std::to_string(invalid_poi) + " / k" + std::to_string(invalid_result) + ")");
+        throw std::runtime_error("INVALID INSTANCE " + key + "! (INSUFFICIENT COVERAGE '" + notice + "' -> p" + std::to_string(invalid_poi) + " / k" + std::to_string(invalid_result) + " OUT OF " + std::to_string(k) + ")");
     }
 
     if (use_greedy) {
@@ -453,14 +453,14 @@ bool KCMC_Instance::validate(const bool raise, const int k, const int m,
         if (!raise) { return false; }
         invalid_poi = (int)(valid / LARGE_NUMBER);
         invalid_result = (int)(valid % LARGE_NUMBER);
-        throw std::runtime_error("INVALID INSTANCE " + key + "! (INSUFFICIENT CONNECTIVITY '" + notice + "' -> p" + std::to_string(invalid_poi) + " / f" + std::to_string(invalid_result) + ")");
+        throw std::runtime_error("INVALID INSTANCE " + key + "! (INSUFFICIENT CONNECTIVITY '" + notice + "' -> p" + std::to_string(invalid_poi) + " / f" + std::to_string(invalid_result) + " OUT OF " + std::to_string(m) + ")");
     }
     return true;
 }
 
 
 bool KCMC_Instance::validate(const bool raise, const int k, const int m,
-                             std::unordered_set<int> &inactive_sensors,
+                             const std::unordered_set<int> &inactive_sensors,
                              std::unordered_set<int> &k_used_sensors,
                              std::unordered_set<int> &m_used_sensors) {
     return this->validate(raise, k, m, inactive_sensors, k_used_sensors, m_used_sensors, false);
@@ -468,23 +468,23 @@ bool KCMC_Instance::validate(const bool raise, const int k, const int m,
 
 
 bool KCMC_Instance::validate(const bool raise, const int k, const int m,
-                             std::unordered_set<int> &inactive_sensors,
-                             bool use_greedy) {
+                             const std::unordered_set<int> &inactive_sensors,
+                             const bool use_greedy) {
     // Prepare the ignored results buffer and the empty set of inactive sensors
-    std::unordered_set<int> ignored;
-    return this->validate(raise, k, m, inactive_sensors, ignored, ignored, use_greedy);
+    std::unordered_set<int> ignored_k_used_sensors, ignored_m_used_sensors;
+    return this->validate(raise, k, m, inactive_sensors, ignored_k_used_sensors, ignored_m_used_sensors, use_greedy);
 }
 
 
-bool KCMC_Instance::validate(const bool raise, const int k, const int m, bool use_greedy) {
+bool KCMC_Instance::validate(const bool raise, const int k, const int m, const bool use_greedy) {
     // Prepare the ignored results buffer and the empty set of inactive sensors
-    std::unordered_set<int> ignored;
-    return this->validate(raise, k, m, ignored, ignored, ignored, use_greedy);
+    std::unordered_set<int> ignored_inactive_sensors, ignored_k_used_sensors, ignored_m_used_sensors;
+    return this->validate(raise, k, m, ignored_inactive_sensors, ignored_k_used_sensors, ignored_m_used_sensors, use_greedy);
 }
 
 
 bool KCMC_Instance::validate(const bool raise, const int k, const int m) {
     // Prepare the ignored results buffer and the empty set of inactive sensors
-    std::unordered_set<int> ignored;
-    return this->validate(raise, k, m, ignored, ignored, ignored, false);
+    std::unordered_set<int> ignored_inactive_sensors, ignored_k_used_sensors, ignored_m_used_sensors;
+    return this->validate(raise, k, m, ignored_inactive_sensors, ignored_k_used_sensors, ignored_m_used_sensors, false);
 }

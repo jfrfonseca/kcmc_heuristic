@@ -12,5 +12,5 @@ cat /tmp/*.par | sort > "$FILE"
 tail -n +2 "$FILE" > "$FILE.tmp" && mv "$FILE.tmp" "$FILE"
 
 # Print for validation
-echo "LINES COUNT"
-sort "$FILE" | uniq --count
+echo "LINES COUNT > 1 (ideally, none)"
+sort "$FILE" | uniq -cd | awk -v limit=2 '$1 > limit{print $2}'

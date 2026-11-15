@@ -13,7 +13,7 @@
 /** GREEDY DKOV
  * Use the greedy heuristic to get sensors enough for m-connectivity, and then add sensors to also achieve k-coverage.
  */
-int KCMC_Instance::greedy_dkov(const int k, const int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
+int KCMC_Instance::greedy_dkov(const int k, const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
 
     // Local buffers
     int num_paths, p, missing_coverage, pre_k_cov_sensors;
@@ -40,7 +40,7 @@ int KCMC_Instance::greedy_dkov(const int k, const int m, std::unordered_set<int>
  * Each POI gives one vote for each sensor in its paths to the SINKs.
  * This is the PRIVATE version, that is used in heuristic GREEDY REUSE when path_increase_tolerance < 0, and GREEDY BREADTH when path_increase_tolerance = 0.
  */
-int KCMC_Instance::greedy_reuse(int k, int m, std::unordered_set<int> &inactive_sensors, int path_increase_tolerance, std::unordered_set<int> &solution) {
+int KCMC_Instance::greedy_reuse(int k, int m, const std::unordered_set<int> &inactive_sensors, int path_increase_tolerance, std::unordered_set<int> &solution) {
 
     // Local buffers
     int num_paths, paths_found, path_end, a_poi, active_covering_sensors, add_sensor, pre_k_cov_sensors;
@@ -102,11 +102,11 @@ int KCMC_Instance::greedy_reuse(int k, int m, std::unordered_set<int> &inactive_
 }
 
 
-int KCMC_Instance::greedy_reuse(int k, int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
+int KCMC_Instance::greedy_reuse(const int k, const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
     return this->greedy_reuse(k, m, inactive_sensors, -1, solution);  // No tolerance for path increases
 }
 
 
-int KCMC_Instance::greedy_breadth(int k, int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
+int KCMC_Instance::greedy_breadth(const int k, const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution) {
     return this->greedy_reuse(k, m, inactive_sensors, 0, solution);  // Tolerance for non-increasing paths
 }

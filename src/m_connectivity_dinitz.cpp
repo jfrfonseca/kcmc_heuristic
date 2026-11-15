@@ -154,9 +154,19 @@ void add_directed_edge_and_reversed_edge(std::unordered_map<int, std::vector<Edg
 int KCMC_Instance::m_connectivity(
     const int m,    // Constant - minimal number of disjoint paths to find
     const int poi,  // Loop pointer - the current POI
-    std::unordered_set<int> &inactive_sensors,  // Loop invariant - the set of sensors that are currently inactive
+    const std::unordered_set<int> &inactive_sensors,  // Loop invariant - the set of sensors that are currently inactive
     std::vector<std::vector<int>> &poi_paths    // Output buffer - a maximal set of disjoint paths for this POI
 ) {
+    if (DEBUG_DINITZ) {
+        printf("====================================================================================================");
+        printf("\nPOI %d\nInactive Sensors: %d\n", poi, (int)inactive_sensors.size());
+        printf("    ");
+        for (int i = 0; i < (int)inactive_sensors.size(); ++i) {
+            if (i >= 10) printf("%d |", i);
+            else printf(" %d |", i);
+        }
+        printf("\n");
+    }
 
     // Buffers
     bool required_added;
@@ -205,7 +215,7 @@ int KCMC_Instance::m_connectivity(
         add_directed_edge_and_reversed_edge(network, idx_poi, a_sensor_in, 1);  // Always the IN version of the sensor
         required_added = true;
     }
-    if (!required_added) {throw std::runtime_error("No active sensor covers the current POI.");}
+    if (!required_added) {return ((1+poi)*LARGE_NUMBER) + 0;}  // Return the flag that the poi has no active sensor covering it, and thus insufficient conenctivity
 
     // Add the SINK node. Since we only have to reach any sink, then we add a single node for all sinks.
     // Add an edge from the OUT version of each active sensor that covers the sink to the SINK node.
@@ -220,7 +230,7 @@ int KCMC_Instance::m_connectivity(
             required_added = true;
         }
     }
-    if (!required_added) {throw std::runtime_error("No active sensor can transmit to any sink.");}
+    if (!required_added) {return ((1+poi)*LARGE_NUMBER) + 0;}  // Return the flag that the poi has no path to the sink (nor any other poi, for the matter), and thus insufficient conenctivity
 
     // Print the current state of the level graph and the network, if in debug_DINITZ mode
     if (DEBUG_DINITZ) {
@@ -360,7 +370,7 @@ int KCMC_Instance::m_connectivity(
 }
 
 
-int KCMC_Instance::m_connectivity(int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &all_used_sensors) {
+int KCMC_Instance::m_connectivity(const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &all_used_sensors) {
     // Prepare the buffers
     int poi, poi_connectivity;
     std::vector<std::vector<int>> poi_paths;
@@ -368,6 +378,16 @@ int KCMC_Instance::m_connectivity(int m, std::unordered_set<int> &inactive_senso
 
     // For each POI
     for (poi = 0; poi < this->num_pois; ++poi) {
+        if (DEBUG_DINITZ) {
+            printf("====================================================================================================");
+            printf("\nPOI %d\nInactive Sensors: %d\n", poi, (int)inactive_sensors.size());
+            printf("    ");
+            for (int i = 0; i < (int)inactive_sensors.size(); ++i) {
+                if (i >= 10) printf("%d |", i);
+                else printf(" %d |", i);
+            }
+            printf("\n");
+        }
 
         // Get the connectivity in the POI
         poi_connectivity = m_connectivity(m, poi, inactive_sensors, poi_paths);
@@ -378,6 +398,17 @@ int KCMC_Instance::m_connectivity(int m, std::unordered_set<int> &inactive_senso
 
         // If we got here, success for the POI! Lets add all the used sensors to the set
         for (const auto &path : poi_paths) {for (const auto &sensor : path) {all_used_sensors.insert(sensor);}}
+
+        if (DEBUG_DINITZ) {
+            printf("====================================================================================================");
+            printf("\nPOI %d\nInactive Sensors: %d\n", poi, (int)inactive_sensors.size());
+            printf("    ");
+            for (int i = 0; i < (int)inactive_sensors.size(); ++i) {
+                if (i >= 10) printf("%d |", i);
+                else printf(" %d |", i);
+            }
+            printf("\n");
+        }
     }
 
     // Here, we had success in each and every POI, and the all_used_sensors set contains all the sensors we used
@@ -385,7 +416,7 @@ int KCMC_Instance::m_connectivity(int m, std::unordered_set<int> &inactive_senso
 }
 
 
-int KCMC_Instance::m_connectivity(int m, std::unordered_set<int> &inactive_sensors) {
+int KCMC_Instance::m_connectivity(const int m, const std::unordered_set<int> &inactive_sensors) {
     std::unordered_set<int> emptyset;
     return this->m_connectivity(m, inactive_sensors, emptyset);
 }

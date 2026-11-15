@@ -143,6 +143,12 @@ class KCMC_Instance():
             failure_pois = self.check_m_connectivity(pre_heuristic=ph)
             assert failure_pois == '', f'INSTANCE ({self.instance_key}) POIS ARE NOT M={self.kcmc_m}-CONNECTED IN PRE-HEURISTIC SOLUTION "{ph}={size}": {failure_pois}'
 
+        # Format the values that are used in the linear model
+        self.poi_edges = sorted({(p,s) for p, sensors in self.poi_sensor.items() for s in sensors})
+        self.sink_edges = sorted({(s,k) for s, sinks in self.sensor_sink.items() for k in sinks})
+        self.sensor_edges = sorted({(s1,s2) for s1, sensors in self.sensor_sensor.items() for s2 in sensors})
+        self.inverse_coverage_graph = {p:sorted(self.poi_sensor[p]) for p in sorted(self.poi_sensor.keys())}
+
     def get_sensors_in_pre_heuristic_solution(self, pre_heuristic='') -> set[str]:
         """
         Get the sensors in the pre-heuristic solution.
@@ -234,6 +240,10 @@ class KCMC_Instance():
                     v = u
 
                 max_flow += 1
+
+                # Stop if we already reached the required m-connectivity
+                if max_flow >= self.kcmc_m:
+                    break
 
             # The flow must be at least m for the instance to be m-connected at the POI p
             if max_flow < self.kcmc_m:

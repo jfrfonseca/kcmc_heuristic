@@ -27,7 +27,7 @@
 #define UNVISITED_SENSOR -2
 #define INVALID_PREVIOUS_POI -1
 #define INVALID_REVERSE_EDGE -10
-#define MAX_GENERATION_ATTEMPTS 5000
+#define MAX_GENERATION_ATTEMPTS 10000
 #define USE_GREEDY_TO_GENERATE_INSTANCES false
 
 // GenAlg
@@ -88,12 +88,12 @@ double distance(Placement source, Placement target);
  * Many-types-of-input verification if a given item is in the reference set.
  * If the reference set is a mapping, the search is in its keys.
  */
-bool isin(std::unordered_map<int, std::unordered_set<int>> &ref, int item);
-bool isin(std::unordered_map<int, int> &ref, int item);
-bool isin(std::unordered_set<int> &ref, int item);
-bool isin(std::unordered_set<std::string> &ref, const std::string &item);
-bool isin(std::vector<int> &ref, int item);
-bool isin(std::vector<int> *ref, int item);
+bool isin(const std::unordered_map<int, std::unordered_set<int>> &ref, const int item);
+bool isin(const std::unordered_map<int, int> &ref, const int item);
+bool isin(const std::unordered_set<int> &ref, const int item);
+bool isin(const std::unordered_set<std::string> &ref, const std::string &item);
+bool isin(const std::vector<int> &ref, const int item);
+bool isin(const std::vector<int> *ref, const int item);
 
 
 /* PUSH AND VOTE
@@ -107,8 +107,8 @@ void vote(std::unordered_map<int, int> &buffer, int target, int value);
 void vote(std::unordered_map<int, int> &buffer, int target);
 
 
-/* SET MERGE & DIFF
- * Returns the set that is the sum (or difference) of the given sets
+/* SET MERGE, DIFF & INTERSECTION
+ * Returns the set that is the sum (or difference) of the given sets, or the intersection of the two
  */
 template<class T>
 T set_merge (T a, T b) {T t(a); t.insert(b.begin(),b.end()); return t;}
@@ -198,7 +198,8 @@ class KCMC_Instance {
         std::string serialize();
         int rank(std::vector<int> &poi_rank, std::vector<int> &sensor_rank, std::vector<int> &sink_rank);
         void get_placements(std::vector<Placement> &pl_pois, std::vector<Placement> &pl_sensors, std::vector<Placement> &pl_sinks);
-        int compute_level_graph(std::vector<int> &level_graph, std::unordered_set<int> &inactive_sensors);
+        int compute_level_graph(std::vector<int> &level_graph, const std::unordered_set<int> &inactive_sensors);
+        int compute_level_graph(std::vector<int> &level_graph, std::unordered_set<int> &visited, const std::unordered_set<int> &inactive_sensors);
 
         /* Instance serializers
          * Convert the instance to portable formats, like SIF or CitoScape
@@ -213,8 +214,8 @@ class KCMC_Instance {
          * Get coverage is retrieves the number of sensors covering each POI in the instance.
          * Validates k-coverage in the instance considering the given set of inactive sensors
          */
-        int k_coverage(int k, std::unordered_set<int> &inactive_sensors);
-        int k_coverage(int k, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &all_used_sensors);
+        int k_coverage(const int k, const std::unordered_set<int> &inactive_sensors);
+        int k_coverage(const int k, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &all_used_sensors);
 
         // METHODS FOR THE GREEDY HEURISTIC ---------------------------------------------------------------------------
 
@@ -222,8 +223,8 @@ class KCMC_Instance {
          * See below why the GREEDY version does not always works
          * Validates m-connectivity in the instance considering the given set of inactive sensors
          */
-        int m_connectivity_greedy(int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &all_used_sensors, int path_increase_tolerance);
-        int m_connectivity_greedy(int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &all_used_sensors);
+        int m_connectivity_greedy(const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &all_used_sensors, int path_increase_tolerance);
+        int m_connectivity_greedy(const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &all_used_sensors);
 
         /* Instance Preprocessors - GREEDY heuristic
          * We compute a level graph using an heuristic based on a misunderstanding of the implications of Menger's Theorem on Dinitz's algorithm.
@@ -249,58 +250,59 @@ class KCMC_Instance {
          * Reuse uses the full-flood to get paths. Each path votes on all its composing sensors. Then, new paths are
          *   created preferring the most voted sensors in each dinic level.
          */
-        int greedy_dkov(int k, int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
-        int greedy_reuse(int k, int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
-        int greedy_breadth(int k, int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
+        int greedy_dkov(const int k, const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
+        int greedy_reuse(const int k, const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
+        int greedy_breadth(const int k, const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
 
         // METHODS FOR THE DINITZ M-CONNECTIVITY ----------------------------------------------------------------------
-        int m_connectivity(int m, std::unordered_set<int> &inactive_sensors);
-        int m_connectivity(int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &all_used_sensors);
+        int m_connectivity(const int m, const std::unordered_set<int> &inactive_sensors);
+        int m_connectivity(const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &all_used_sensors);
 
         // METHODS FOR THE DINITZ HEURISTIC ---------------------------------------------------------------------------
-        int dinitz_dkov(int k, int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
-        int dinitz_reuse(int k, int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
-        int dinitz_breadth(int k, int m, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
+        int dinitz_dkov(const int k, const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
+        int dinitz_reuse(const int k, const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
+        int dinitz_breadth(const int k, const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
 
         // METHODS THAT MAY USE THE GREEDY OR THE DINITZ HEURISTICS ---------------------------------------------------
 
         /* VALIDATION
          * Validate the instance, raising errors if invalid. Some arguments are optional
          */
-        bool validate(bool raise, int k, int m);  // Do NOT use the greedy heuristic, by default
-        bool validate(bool raise, int k, int m, bool use_greedy);  // Option to use the greedy heuristic
-        bool validate(bool raise, int k, int m, std::unordered_set<int> &inactive_sensors);
-        bool validate(bool raise, int k, int m, std::unordered_set<int> &inactive_sensors, bool use_greedy);  // Option to use the greedy heuristic
-        bool validate(bool raise, int k, int m, std::unordered_set<int> &inactive_sensors,
+        bool validate(const bool raise, const int k, const int m);  // Do NOT use the greedy heuristic, by default
+        bool validate(const bool raise, const int k, const int m, const bool use_greedy);  // Option to use the greedy heuristic
+        bool validate(const bool raise, const int k, const int m, const std::unordered_set<int> &inactive_sensors);
+        bool validate(const bool raise, const int k, const int m, const std::unordered_set<int> &inactive_sensors, const bool use_greedy);  // Option to use the greedy heuristic
+        bool validate(const bool raise, const int k, const int m, const std::unordered_set<int> &inactive_sensors,
                       std::unordered_set<int> &k_used_sensors,
                       std::unordered_set<int> &m_used_sensors);
-        bool validate(bool raise, int k, int m, std::unordered_set<int> &inactive_sensors,
+        bool validate(const bool raise, const int k, const int m, const std::unordered_set<int> &inactive_sensors,
                       std::unordered_set<int> &k_used_sensors,
-                      std::unordered_set<int> &m_used_sensors, bool use_greedy);  // Option to use the greedy heuristic
+                      std::unordered_set<int> &m_used_sensors,
+                      const bool use_greedy);  // Option to use the greedy heuristic
 
     private:
         // GENERAL ================================================================================
         // Private version of the get_placements method
-        void get_placements(std::vector<Placement> &pl_pois, std::vector<Placement> &pl_sensors, std::vector<Placement> &pl_sinks, bool push);
+        void get_placements(std::vector<Placement> &pl_pois, std::vector<Placement> &pl_sensors, std::vector<Placement> &pl_sinks, const bool push);
         // Instance de-serialization from the short instance definition
         void regenerate();
         // Method to parse the edges of a serialized instance
         int parse_edge(int stage, const std::string& token);
         // Method to add non-visited sensors to achieve k-coverage
-        int add_kcov(const int k, std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
+        int add_kcov(const int k, const std::unordered_set<int> &inactive_sensors, std::unordered_set<int> &solution);
 
         // GREEDY =================================================================================
         // Method that uses A* to find a path for the greedy heuristic
-        int greedy_find_path(int poi_number, std::unordered_set<int> &used_sensors,
+        int greedy_find_path(const int poi_number, std::unordered_set<int> &used_sensors,
                              std::vector<int> &level_graph, std::vector<int> &predecessors);
         // Private version that returns the voting results for the greedy heuristics
-        int m_connectivity_greedy(int m, std::unordered_set<int> &inactive_sensors, std::unordered_map<int, int> &voting_results, int path_increase_tolerance);
+        int m_connectivity_greedy(const int m, const std::unordered_set<int> &inactive_sensors, std::unordered_map<int, int> &voting_results, const int path_increase_tolerance);
         // Private version of Reuse that also implements the heuristic Breadth
-        int greedy_reuse(int k, int m, std::unordered_set<int> &inactive_sensors, int path_increase_tolerance, std::unordered_set<int> &solution);
+        int greedy_reuse(const int k, const int m, const std::unordered_set<int> &inactive_sensors, const int path_increase_tolerance, std::unordered_set<int> &solution);
 
         // DINITZ =================================================================================
         // Method to compute m-connectivity for a specific POI
-        int m_connectivity(const int m, const int poi, std::unordered_set<int> &inactive_sensors, std::vector<std::vector<int>> &poi_paths);
+        int m_connectivity(const int m, const int poi, const std::unordered_set<int> &inactive_sensors, std::vector<std::vector<int>> &poi_paths);
 };
 
 #endif
