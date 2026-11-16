@@ -1,0 +1,39 @@
+taskGroups:
+  - taskCount: 1
+    parallelism: 1
+    taskCountPerNode: 1
+    taskSpec:
+      maxRunDuration: 7200s
+      maxRetryCount: 0
+      computeResource:
+        cpuMilli: "2000"
+        memoryMib: "4096"  # 4Gb for the experiment, reserving 0.5GB for the OS
+      runnables:
+        - container:
+            imageUri: "southamerica-east1-docker.pkg.dev/kcmc-2026/kcmc/heuristics:latest"
+      volumes:
+        - mountPath: /output
+          gcs:
+            remotePath: "kcmc-2026/output/pre_heuristics"
+        - mountPath: /logs
+          gcs:
+            remotePath: "kcmc-2026/logs/pre_heuristics"
+
+allocationPolicy:
+  location:
+    allowedLocations:
+      - zones/southamerica-east1-a
+  instances:
+    - policy:
+        machineType: n2-custom-2-4608     # Total physical VM RAM is 4.5 GB (leaving 512 MiB for the OS kernel)
+        minCpuPlatform: "Intel Ice Lake"
+        provisioningModel: STANDARD     # Ensures dedicated standard capacity (not preemptible/Spot)
+        bootDisk:
+          image: projects/debian-cloud/global/images/family/debian-12
+          sizeGb: 30
+  serviceAccount:
+    scopes:
+      - "https://www.googleapis.com/auth/cloud-platform"
+
+logsPolicy:
+  destination: CLOUD_LOGGING

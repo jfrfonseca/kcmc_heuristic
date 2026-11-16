@@ -18,5 +18,5 @@ sed -e 's/^KCMC//' \
     -e 's/[KCMEND]/ /g' \
     -e 's/[[:space:]]\+/ /g' -e 's/^ //; s/ $//' \
     /app/instances.csv \
-    | xargs --colsep ' ' -L1 /app/heuristics {1} {2} {3} {4} {5} {6} {7} {8} {9} \
+    | xargs -r -L1 /app/heuristics \
     > /output/heuristics_results.tsv

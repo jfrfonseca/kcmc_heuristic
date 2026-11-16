@@ -102,39 +102,78 @@ python src/kcmc_instance.py data/instances.csv
 ```
 
 ## Cloud Setup
+
 - Create a Google Cloud Platform project. In this case it is "kcmc-2026"
     - Set the billing account
 - Install the Google Cloud Command-Line Utilities (`gcloud` command)
-- Log-In with the command `gcloud auth login`
-- Set the project with the command `gcloud config set project kcmc-2026`
-- Log-In with the command `gcloud auth application-default login`
-- Log-In with the command `gcloud auth application-default set-quota-project kcmc-2026`
-- Create a Google Cloud Artifacts Registry named "kcmc" with the command:
-```bash
+- Sign in to the Google Cloud CLI: `gcloud auth login`
+- Set the active CLI project: `gcloud config set project kcmc-2026`
+- Verify the active project: `gcloud config get-value project`
+- Sign in for Application Default Credentials (ADC): `gcloud auth application-default login`
+- Set the ADC quota project: `gcloud auth application-default set-quota-project kcmc-2026`
+- Get the number for the project with `gcloud projects list --filter="kcmc-2026" --format="value(PROJECT_NUMBER)"`.
+
+### Create the cloud resources
+
+Enable the required APIs
+```powershell
+gcloud services enable cloudbuild.googleapis.com artifactregistry.googleapis.com batch.googleapis.com compute.googleapis.com storage.googleapis.com logging.googleapis.com --project=kcmc-2026
+```
+
+Create a Google Cloud Artifact Registry named "kcmc" with the command:
+```powershell
 gcloud artifacts repositories create kcmc `
   --repository-format=docker `
   --location=southamerica-east1 `
   --project=kcmc-2026
 ```
-- This can later be deleted with the command
-```bash
+
+This can later be deleted with the command
+```powershell
 gcloud artifacts repositories delete kcmc `
   --location=southamerica-east1 `
   --project=kcmc-2026
 ```
-- The URL of the repo will be something like `southamerica-east1-docker.pkg.dev/kcmc-2026/kcmc`
-    - You can also check it with the command `gcloud artifacts repositories describe kcmc --project=kcmc-2026 --location=southamerica-east1`
 
-## Heuristics (Cloud)
-> First perform the Cloud Setup
+The URL of the repository will be something like `southamerica-east1-docker.pkg.dev/kcmc-2026/kcmc`
+  - You can also check it with the command `gcloud artifacts repositories describe kcmc --project=kcmc-2026 --location=southamerica-east1`
 
-- Build the image with the command:
-```bash
-CALL gcloud builds submit `
-  --project=kcmc-2026 --region=southamerica-east1  ^
-  --gcs-log-dir=gs://kcmc-2026-builds/logs ^
-  --gcs-source-staging-dir=gs://kcmc-2026-builds/staging ^
-  --tag southamerica-east1-docker.pkg.dev/kcmc-2026/kcmc/heuristics:latest .
+Create a bucket for the input and output. In this case, bucket `kcmc-2026`
+```powershell
+gcloud storage buckets create "gs://kcmc-2026" --location=southamerica-east1 --project=kcmc-2026
+```
+
+This can later be deleted with the command
+```powershell
+gcloud storage buckets delete "gs://kcmc-2026" --location=southamerica-east1 --project=kcmc-2026
+```
+
+Add the required permissions in the bucket and repository to the Compute service account
+```powershell
+gcloud storage buckets add-iam-policy-binding "gs://kcmc-2026" --member="serviceAccount:{PROJECT_NUMBER_HERE}-compute@developer.gserviceaccount.com" --role="roles/storage.objectUser"
+
+gcloud artifacts repositories add-iam-policy-binding kcmc --location=southamerica-east1 --project=kcmc-2026 --member="serviceAccount:{PROJECT_NUMBER_HERE}-compute@developer.gserviceaccount.com" --role="roles/artifactregistry.reader"
+```
+
+## Build the image
+
+Build the image with the command:
+```powershell
+gcloud builds submit `
+  --project=kcmc-2026 --region=southamerica-east1 `
+  --gcs-log-dir=gs://kcmc-2026/build/logs `
+  --gcs-source-staging-dir=gs://kcmc-2026/build/staging `
+  --substitutions=_IMAGE_URI=southamerica-east1-docker.pkg.dev/kcmc-2026/kcmc/heuristics:latest `
+  .
+```
+
+## Run the image
+
+Build the image with the command:
+```powershell
+gcloud batch jobs submit pre-heuristics-job `
+    --location=southamerica-east1 `
+    --config=pre_heuristics.batch_job.yaml
 ```
 
 
@@ -155,7 +194,7 @@ docker compose down
 
 At the root of the project directory, run the following command to execute the heuristics:
 ```bash
-sed -e 's/^KCKC//' \
+sed -e 's/^KCMC//' \
     -e 's/END$//' \
     -e 's/;/ /g' \
     -e 's/[|()]//g' \
