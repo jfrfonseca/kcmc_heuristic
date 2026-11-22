@@ -3,7 +3,7 @@ taskGroups:
     parallelism: 1
     taskCountPerNode: 1
     taskSpec:
-      maxRunDuration: 7200s
+      maxRunDuration: 18000s
       maxRetryCount: 0
       computeResource:
         cpuMilli: "2000"

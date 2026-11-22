@@ -71,7 +71,9 @@ class GurobiModelWrapper(object):
         self.vars_setup_time[kwargs['name']] = (start, time.time_ns())
         self.solution_variables[kwargs['name']] = var
         return var
+    
     def set_objective(self, *args, **kwargs): return self.model.setObjective(*args, **kwargs)
+
     def add_constraints(self, *args, name:str, **kwargs):
         start = time.time_ns()
         constr = self.model.addConstrs(*args, name=name, **kwargs)

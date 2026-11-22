@@ -4,7 +4,7 @@ services:
 
   compiler:
     build:
-      dockerfile: pre_solver.dockerfile
+      dockerfile: preparation.dockerfile
       context: .
     command: bash /app/src/run_compiler.sh
     volumes:
@@ -16,7 +16,7 @@ services:
     stdin_open: true # docker run -i
     tty: true        # docker run -t
     build:
-      dockerfile: pre_solver.dockerfile
+      dockerfile: preparation.dockerfile
       context: .
     volumes:
       - ./data:/data:rw
@@ -26,7 +26,7 @@ services:
   instance_generator:
     command: '/src/run_instance_generator.sh'
     build:
-      dockerfile: pre_solver.dockerfile
+      dockerfile: preparation.dockerfile
       context: .
     volumes:
       - ./data:/data:rw
@@ -36,7 +36,7 @@ services:
   instance_validator:
     command: '/src/run_instance_validator.sh'
     build:
-      dockerfile: pre_solver.dockerfile
+      dockerfile: preparation.dockerfile
       context: .
     volumes:
       - ./data:/data:rw
@@ -46,7 +46,7 @@ services:
   instance_visualizer:
     command: '/src/run_instance_visualizer.sh'
     build:
-      dockerfile: pre_solver.dockerfile
+      dockerfile: preparation.dockerfile
       context: .
     volumes:
       - ./data:/data:rw
@@ -56,7 +56,7 @@ services:
   heuristics:
     command: '/src/run_heuristics_debug.sh'
     build:
-      dockerfile: pre_solver.dockerfile
+      dockerfile: preparation.dockerfile
       context: .
     volumes:
       - ./data:/data:rw

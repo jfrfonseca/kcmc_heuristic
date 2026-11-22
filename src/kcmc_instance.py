@@ -43,13 +43,10 @@ class KCMC_Instance():
 
         # Read the heuristic results for the instance
         self.heuristics_results_file = os.path.join(data_dir, 'heuristics_results.tsv')
-        df = pd.read_csv(self.heuristics_results_file, sep='\t', header=None, names=[
-            'instance_key', 'kcmc_k', 'kcmc_m', 'applied_pre_heuristic',
-            'pre_heuristic_processing_time', 'pre_heuristic_solution_size', 'pre_heuristic_solution',
-            'valid'
-        ])
+        df = pd.read_csv(self.heuristics_results_file, sep='\t')
         df = df[df['instance_key'] == self.instance_key].copy(deep=True)
-        assert set(df['valid'].unique()) == {'VALID'}, f'INVALID HEURISTIC RESULTS {self.instance_key}\n{df.to_markdown()}'
+        assert set(df['is_valid'].unique()) == {'VALID'}, f'INVALID HEURISTIC RESULTS {self.instance_key}\n{df.to_markdown()}'
+        assert len(df[df['sol_size'].astype(int) >= df['mcon_sol_size'].astype(int)]) == len(df), f'INVALID MCON SOL SIZE {self.instance_key}\n{df.to_markdown()}'
         assert len(df) == 6, f'MISSING PRE HEURISTICS {len(df)} | {self.instance_key}'
         assert len(df['kcmc_k'].unique()) == 1, 'Invalid KCMC K'
         assert len(df['kcmc_m'].unique()) == 1, 'Invalid KCMC M'
@@ -58,9 +55,9 @@ class KCMC_Instance():
         self.kcmc_k = int(df.iloc[0]['kcmc_k'])
         self.kcmc_m = int(df.iloc[0]['kcmc_m'])
         self.pre_heuristic_results = {
-            ph['applied_pre_heuristic']: {
-                'processing_time': ph['pre_heuristic_processing_time'],
-                'solution': [f's{int(s)}' for s in ph['pre_heuristic_solution'].split(' ') if len(s.strip()) > 0]
+            ph['pre_heuristic']: {
+                'processing_time': ph['cpu_time'],
+                'solution': [f's{int(s)}' for s in ph['solution'].split(' ') if len(s.strip()) > 0]
             }
             for _, ph in df.iterrows()
         }
@@ -255,6 +252,8 @@ class KCMC_Instance():
 if __name__ == "__main__":
     instances_file = sys.argv[1]
     data_dir = os.path.dirname(os.path.abspath(instances_file))
+    print(data_dir)
+    print(instances_file)
 
     from tqdm import tqdm
     with open(instances_file, 'r') as f:
