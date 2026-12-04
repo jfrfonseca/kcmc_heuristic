@@ -1,11 +1,10 @@
-# Install CMAKE, GNU PARALLEL, STD++6 & CLEANUP
-# USING DEBIAN 13.7 "Trixie" OS
-FROM gcc:16.2-trixie
+# USING PYTHON 3.13
+# USING DEBIAN 12 "BOOKWORM" OS (SLIM VERSION)
+FROM gurobi/python:14.0.0_3.13
 
 # INSTALL DEPS & CLEANUP
 RUN apt -y update \
- && apt install -y cmake parallel \
+ && apt install -y build-essential cmake parallel \
  && apt -y autoremove && rm -rf /var/lib/apt/lists/*
 
-# Work directory configurations
-WORKDIR '/app'
+WORKDIR /app

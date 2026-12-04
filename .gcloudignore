@@ -11,6 +11,7 @@ __pycache__/*
 !src/*
 !builds/*
 !data/instances.csv
+!data/heuristics_results.tsv
 
 # Non-prod
 src/deprecated/*

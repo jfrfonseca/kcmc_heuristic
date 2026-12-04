@@ -1,9 +1,0 @@
-# USING PYTHON 3.13
-# USING DEBIAN 12 "BOOKWORM" OS (SLIM VERSION)
-FROM gurobi/python:13.0.3_3.13
-
-# Get and add the GUROBI LICENSE FILE
-ARG GUROBI_LICENSE_FILE
-ADD $GUROBI_LICENSE_FILE /opt/gurobi/gurobi.lic
-ENV GRB_LICENSE_FILE=/opt/gurobi/gurobi.lic
-

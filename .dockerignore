@@ -1,10 +1,11 @@
 analysis/*
 data/*
+!builds/*
 !data/instances.csv
+!data/heuristics_results.tsv
 dataviz/*
 deprecated/*
 src/deprecated/*
 src/__pycache__/*
 cmake*
 .git
-!builds/*

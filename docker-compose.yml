@@ -56,58 +56,23 @@ services:
   heuristics:
     command: '/src/run_heuristics_debug.sh'
     build:
-      dockerfile: preparation.dockerfile
+      dockerfile: runtime.ockerfile
       context: .
     volumes:
       - ./data:/data:rw
+      - ./data:/output:rw
       - ./builds:/app:ro
       - ./src:/src:ro
 
-  optimizer:
-    command: '/src/run_optimizer.sh'
+  gurobi:
+    command:
+      - python
+      - gurobi_optimizer.py
     build:
-      dockerfile: gurobi.dockerfile
+      dockerfile: runtime.dockerfile
       context: .
-      args:
-        GUROBI_LICENSE_FILE: ${GUROBI_LICENSE_FILE}
     environment:
-      GRB_CLIENT_LOG: 3
-      PYTHONPATH: "/home/gurobi/src"
-    volumes:
-      - ./data/results:/results:rw
-      - ./data:/data:ro
-      - ./src:/home/gurobi/src:ro
-      - ./builds:/app:ro
-
-  fast_optimizer:
-    build:
-      dockerfile: gurobi.dockerfile
-      context: .
-      args:
-        GUROBI_LICENSE_FILE: ${GUROBI_LICENSE_FILE}
-    command: "/home/gurobi/src/run_optimizer.sh"
-    environment:
-      PYTHONPATH: "/home/gurobi/src"
-    volumes:
-      - ./data/results:/results:rw
-      - ./data:/data:ro
-      - ./src:/home/gurobi/src:ro
-      - ./builds:/app:ro
-
-  parser:
-    build:
-      dockerfile: notebook.dockerfile
-      context: .
-      args:
-        GUROBI_LICENSE_FILE: ${GUROBI_LICENSE_FILE}
-    entrypoint: ["python", "-u", "/home/gurobi/src/parse_results.py"]
-    environment:
-      PYTHONPATH: "/home/gurobi/src"
-    volumes:
-      - ./data/results:/results:ro
-      - ./data:/data:ro
-      - ./src:/home/gurobi/src:rw
-      - ./builds:/app:ro
+      PYTHONPATH: "/app"
 
   notebook:
     build:

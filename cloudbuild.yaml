@@ -3,7 +3,7 @@ steps:
     args:
       - build
       - --file
-      - pre_heuristics.dockerfile
+      - ${_APP_NAME}.dockerfile
       - --tag
       - ${_IMAGE_URI}
       - .

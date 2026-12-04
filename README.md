@@ -9,7 +9,7 @@ Normally, rebuilding the containers is only necessary when there are changes in 
 
 To rebuild the Docker containers, use the following command:
 ```bash
-docker compose build compiler instance_generator
+docker compose build compiler instance_generator debugger instance_validator instance_visualizer
 ```
 
 
@@ -155,7 +155,7 @@ gcloud storage buckets add-iam-policy-binding "gs://kcmc-2026" --member="service
 gcloud artifacts repositories add-iam-policy-binding kcmc --location=southamerica-east1 --project=kcmc-2026 --member="serviceAccount:{PROJECT_NUMBER_HERE}-compute@developer.gserviceaccount.com" --role="roles/artifactregistry.reader"
 ```
 
-## Build the image
+## Build the image for the Pre-Heuristics Job
 
 Build the image with the command:
 ```powershell
@@ -163,11 +163,11 @@ gcloud builds submit `
   --project=kcmc-2026 --region=southamerica-east1 `
   --gcs-log-dir=gs://kcmc-2026/build/logs `
   --gcs-source-staging-dir=gs://kcmc-2026/build/staging `
-  --substitutions=_IMAGE_URI=southamerica-east1-docker.pkg.dev/kcmc-2026/kcmc/heuristics:latest `
+  --substitutions='_IMAGE_URI=southamerica-east1-docker.pkg.dev/kcmc-2026/kcmc/pre_heuristics:latest,_APP_NAME=pre_heuristics' `
   .
 ```
 
-## Run the image
+## Run the Pre-Heuristics Job
 
 Build the image with the command:
 ```powershell
@@ -177,7 +177,26 @@ gcloud batch jobs submit pre-heuristics-job `
 ```
 
 
-## Optimizer (Local)
+## Build the image for the Pre-Heuristics Job
+
+Build the image with the command:
+```powershell
+gcloud builds submit `
+  --project=kcmc-2026 --region=southamerica-east1 `
+  --gcs-log-dir=gs://kcmc-2026/build/logs `
+  --gcs-source-staging-dir=gs://kcmc-2026/build/staging `
+  --substitutions='_IMAGE_URI=southamerica-east1-docker.pkg.dev/kcmc-2026/kcmc/gurobi_optimizer:latest,_APP_NAME=gurobi_optimizer' `
+  .
+```
+
+## Run the image of the Optimizer Job
+
+Build the image with the command:
+```powershell
+gcloud batch jobs submit gurobi-optimizer-job `
+    --location=southamerica-east1 `
+    --config=gurobi_optimizer.batch_job.yaml
+```
 
 
 

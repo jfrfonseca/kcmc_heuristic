@@ -1,12 +1,6 @@
 #!/bin/sh
 set -eu
 
-# Check if the input file is here
-if [ ! -r /app/instances.csv ]; then
-    echo "Missing readable input file: /app/instances.csv" >&2
-    exit 1
-fi
-
 # Remove the output file
 rm -f /output/heuristics_results.tsv
 
@@ -20,6 +14,6 @@ sed -e 's/^KCMC//' \
     -e 's/[|()]//g' \
     -e 's/[KCMEND]/ /g' \
     -e 's/[[:space:]]\+/ /g' -e 's/^ //; s/ $//' \
-    /app/instances.csv \
+    /data/instances.csv \
     | xargs -r -L1 /app/heuristics \
     >> /output/heuristics_results.tsv

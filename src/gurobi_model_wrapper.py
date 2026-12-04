@@ -3,10 +3,12 @@ GUROBI Single-Flow and Multi-Flow ILP Model Objects Factory
 """
 
 
+import os
 import time
 import zlib
 import json
 import base64
+from typing import Any
 
 import gurobipy as gp
 from gurobipy import GRB
@@ -31,8 +33,14 @@ GUROBI_STATUS_TRANSLATE = {
 
 class GurobiModelWrapper(object):
 
-    def __init__(self, name:str, kcmc_k:int, kcmc_m:int, kcmc_instance:KCMC_Instance,
-                 time_limit:int, threads:int, LOGFILE=None):
+    def __init__(
+        self,
+        name:str, kcmc_k:int, kcmc_m:int,
+        kcmc_instance:KCMC_Instance,
+        pre_heuristic:str,
+        time_limit:int, threads:int,
+        LOGFILE=None
+    ):
 
         # Store the params
         self.name = name
@@ -40,7 +48,8 @@ class GurobiModelWrapper(object):
         self.kcmc_m = kcmc_m
         self.time_limit = time_limit
         self.threads = threads
-        self.kcmc_instance = kcmc_instance
+        self.pre_heuristic = pre_heuristic
+        self.kcmc_instance = kcmc_instance.reduce_to_pre_heuristic(pre_heuristic)
 
         # Prepare the base params of the model
         self.model_setup_start = time.time_ns()
@@ -51,6 +60,7 @@ class GurobiModelWrapper(object):
         model.setParam(GRB.Param.Threads, threads)
 
         # Set the LOG configuration
+        self.logfile = LOGFILE
         if LOGFILE is not None: model.setParam(GRB.Param.LogFile, LOGFILE)
         model.setParam(GRB.Param.OutputFlag, 1)
         model.setParam(GRB.Param.LogToConsole, 0)
@@ -71,15 +81,28 @@ class GurobiModelWrapper(object):
         self.vars_setup_time[kwargs['name']] = (start, time.time_ns())
         self.solution_variables[kwargs['name']] = var
         return var
-    
+
     def set_objective(self, *args, **kwargs): return self.model.setObjective(*args, **kwargs)
 
     def add_constraints(self, *args, name:str, **kwargs):
         start = time.time_ns()
-        constr = self.model.addConstrs(*args, name=name, **kwargs)
+        if len(args) == 1:
+            constr = self.model.addConstr(args[0], name=name, **kwargs)
+        else:
+            constr = self.model.addConstrs(*args, name=name, **kwargs)
         self.constraints_setup_time[name] = (start, time.time_ns())
         self.constraints[name] = constr
         return constr
+
+    def parse_solution(self, variables:dict[str,Any]) -> Any:
+        x = variables['x']
+        return sorted({
+            sensor_name
+            for sensor_name, value in x.items()
+            if value is not None
+               and abs(value) > 0
+               and sensor_name[0] != 'k'
+        })
 
     @staticmethod
     def compress(str_input:str) -> str:
@@ -98,6 +121,7 @@ class GurobiModelWrapper(object):
         if self.results is not None: return self.results.copy()
 
         # Run the execution
+        print(f'KCMC;{self.kcmc_instance.instance_key};END | (K{self.kcmc_instance.kcmc_k}M{self.kcmc_instance.kcmc_m}) | {self.pre_heuristic}={len(self.kcmc_instance.sensors)} | {self.name} | TIME_LIMIT={self.time_limit}s | THREADS={self.threads}')
         self.optimization_start = time.time_ns()
         self.model.optimize()
         self.optimization_end = time.time_ns()
@@ -105,14 +129,44 @@ class GurobiModelWrapper(object):
         # Warn the model that it has ended
         self.model.setParam(GRB.Param.OutputFlag, 0)
 
-        # Store some metadata
+        # Get and log the status
         STATUS = GUROBI_STATUS_TRANSLATE.get(self.model.Status, f'ERROR ({self.model.Status})')
+        print(f'    STATUS: {STATUS} | RUNTIME: {self.model.Runtime:.2f} ({self.optimization_end-self.optimization_start:.3f}) | MIPGAP: {self.model.MIPGap:.6f} | SOLUTIONS: {self.model.SolCount} | NODES: {self.model.NodeCount} | SIMPLEX_ITERATIONS: {self.model.IterCount}')
+        assert 'OPTIMAL' in STATUS or 'LIMIT' in STATUS, f'GUROBI MODEL DID NOT REACH OPTIMALITY OR LIMIT: {STATUS}'
+
+        # Group the constraints setup time by prefix
+        constraints_setup_time = {key.split('__')[0]: 0 for key in self.constraints_setup_time.keys()}
+        for key, values in self.constraints_setup_time.items():
+            prefix = key.split('__')[0]
+            constraints_setup_time[prefix] += self.duration(*values)
+
+        # Read the logfile
+        gurobi_log = ''
+        if self.logfile is not None and os.path.exists(self.logfile):
+            with open(self.logfile, 'r') as fin:
+                gurobi_log = fin.read()
+
+        # Store some metadata
         self.results = {
+            'instance_key': 'KCMC;'+self.kcmc_instance.instance_key+';END',
+            'pre_heuristic': self.pre_heuristic,
+            'pois': self.kcmc_instance.num_pois,
+            'sensors': self.kcmc_instance.num_sensors,
+            'original_sensors': int(self.kcmc_instance.instance_key.split(';', 1)[0].replace('_', ' ').split(' ', 2)[1]),
+            'sinks': self.kcmc_instance.num_sinks,
+            'area_side': self.kcmc_instance.area_side,
+            'sensor_coverage_radius': self.kcmc_instance.sensor_coverage_radius,
+            'sensor_communication_radius': self.kcmc_instance.sensor_communication_radius,
+            'random_seed': self.kcmc_instance.random_seed,
+            'gurobi_model': self.name,
+            'threads': self.threads,
+            'gurobi_logs_file': self.logfile,
+            'gurobi_logs': gurobi_log,
             'time': {
                 'unit': 'nano seconds',
                 'setup': {
                     'model': self.duration(self.model_setup_start, self.model_setup_end),
-                    'constraints': {key: self.duration(*values) for key, values in self.constraints_setup_time.items()},
+                    'constraints': constraints_setup_time,
                     'vars': {key: self.duration(*values) for key, values in self.vars_setup_time.items()},
                 },
                 'wall': self.duration(self.optimization_start, self.optimization_end),
@@ -135,9 +189,11 @@ class GurobiModelWrapper(object):
             }
         }
         self.results['objective_value'] = self.results['json_solution']['SolutionInfo'].get('ObjVal', None)
+        self.results['parsed_solution'] = self.parse_solution(self.results['variables'])
         if compress_variables:
             self.results['variables'] = {name: self.compress(json.dumps(val))
                                          for name, val in self.results['variables'].items()}
+            self.results['json_solution'] = self.compress(json.dumps(self.results['json_solution']))
 
         return self.results.copy()
 

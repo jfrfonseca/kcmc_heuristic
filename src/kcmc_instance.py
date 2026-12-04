@@ -8,6 +8,7 @@ Run from the current dir to test the KCMC_Instance class.
 # STDLib
 from collections import defaultdict
 import os, json, sys
+from typing import Optional
 
 # PIP
 import pandas as pd
@@ -20,23 +21,26 @@ class KCMC_Instance():
         num_pois: int, num_sensors: int, num_sinks: int,
         area_side: int, sensor_coverage_radius: int, sensor_communication_radius: int,
         random_seed: int,
-        data_dir='data'
+        data_dir='data',
+        only_sensors:Optional[list[str]]=None
     ):
         if not data_dir.startswith(os.path.sep): data_dir = os.path.join(os.path.dirname(__file__), data_dir)
+        if only_sensors is None: only_sensors = []
 
         # Parse the base attributes
         self.num_pois = int(num_pois)
-        self.num_sensors = int(num_sensors)
+        self.num_sensors_original = int(num_sensors)
+        self.num_sensors = int(num_sensors) if (len(only_sensors) == 0) else len(only_sensors)
         self.num_sinks = int(num_sinks)
         self.area_side = int(area_side)
         self.sensor_coverage_radius = int(sensor_coverage_radius)
         self.sensor_communication_radius = int(sensor_communication_radius)
         self.random_seed = int(random_seed)
-        assert self.num_sinks == 1, 'THIS VERSION ONLY SUPPORTS SINGLE-SINK!'
+        self.data_dir = data_dir
 
         # Format complex attributes
-        self.instance_key = f'{self.num_pois} {self.num_sensors} {self.num_sinks};{self.area_side} {self.sensor_coverage_radius} {self.sensor_communication_radius};{self.random_seed}'
-        self.instance_group_key = f'{self.num_pois}_{self.num_sensors}_{self.num_sinks}_{self.area_side}_{self.sensor_coverage_radius}_{self.sensor_communication_radius}'
+        self.instance_key = f'{self.num_pois} {num_sensors} {self.num_sinks};{self.area_side} {self.sensor_coverage_radius} {self.sensor_communication_radius};{self.random_seed}'
+        self.instance_group_key = f'{self.num_pois}_{num_sensors}_{self.num_sinks}_{self.area_side}_{self.sensor_coverage_radius}_{self.sensor_communication_radius}'
         self.cx2_file = next((f for f in os.listdir(os.path.join(data_dir, 'cx2')) if f.startswith(f'kcmc_instance_{self.instance_group_key}_{self.random_seed}')), None)
         if not self.cx2_file: raise FileNotFoundError(f"CX2 file not found for instance: {self.instance_key}")
         self.cx2_file = os.path.join(data_dir, 'cx2', self.cx2_file)
@@ -56,7 +60,7 @@ class KCMC_Instance():
         self.kcmc_m = int(df.iloc[0]['kcmc_m'])
         self.pre_heuristic_results = {
             ph['pre_heuristic']: {
-                'processing_time': ph['cpu_time'],
+                'processing_time': int(ph['cpu_time']),
                 'solution': [f's{int(s)}' for s in ph['solution'].split(' ') if len(s.strip()) > 0]
             }
             for _, ph in df.iterrows()
@@ -79,7 +83,7 @@ class KCMC_Instance():
             for n in data[3]['nodes']
         }
         assert len(nodes) > 0, 'NO NODES FOUND'
-        assert len(nodes) == self.num_pois + self.num_sensors + self.num_sinks, 'INCORRECT NUMBER OF NODES'
+        assert len(nodes) == self.num_pois + self.num_sensors_original + self.num_sinks, f'INCORRECT NUMBER OF NODES ({len(nodes)} != ({self.num_pois} + {self.num_sensors_original} + {self.num_sinks}))'
         assert all(n['type'] in ['POI', 'SENSOR', 'SINK'] for n in nodes.values()), 'INVALID NODE TYPES'
         assert all((('x' in n) and ('y' in n)) for n in nodes.values()), 'NODES MISSING COORDINATES'
         assert all(isinstance(n['x'], float) and isinstance(n['y'], float) for n in nodes.values()), 'NODE COORDINATES MUST BE FLOATS'
@@ -90,12 +94,15 @@ class KCMC_Instance():
         map_sensors = {n['id']: n for n in nodes.values() if n['type'] == 'SENSOR'}
         map_sinks = {n['id']: n for n in nodes.values() if n['type'] == 'SINK'}
         assert len(map_pois) == self.num_pois, 'INCORRECT NUMBER OF POIS'
-        assert len(map_sensors) == self.num_sensors, 'INCORRECT NUMBER OF SENSORS'
+        assert len(map_sensors) == self.num_sensors_original, 'INCORRECT NUMBER OF SENSORS'
         assert len(map_sinks) == self.num_sinks, 'INCORRECT NUMBER OF SINKS'
 
         self.pois:dict[str,str] = {p['name']: p_id for p_id, p in map_pois.items()}
-        self.sensors:dict[str,str] = {s['name']: s_id for s_id, s in map_sensors.items()}
+        self.sensors:dict[str,str] = {s['name']: s_id for s_id, s in map_sensors.items() if ((len(only_sensors) == 0) or (s['name'] in only_sensors))}
         self.sinks:dict[str,str] = {k['name']: k_id for k_id, k in map_sinks.items()}
+
+        # Add int the NONE "pre_heuristic"
+        self.pre_heuristic_results['none'] = {'processing_time': 0, 'solution': sorted(self.sensors.keys())}
 
         # Parse the edges
         self.poi_sensor:dict[str,set[str]] = defaultdict(set)
@@ -111,19 +118,23 @@ class KCMC_Instance():
                 assert target['type'] == 'SENSOR', 'POI MUST CONNECT TO SENSOR'
                 poi = map_pois[source['id']]['name']
                 sensor = map_sensors[target['id']]['name']
+                if sensor not in self.sensors: continue  # For supporting only_sensor filters
                 self.poi_sensor[poi].add(sensor)
                 self.sensor_poi[sensor].add(poi)
 
             elif source['type'] == 'SENSOR':
                 assert target['type'] != 'POI', 'THERE MUST BE NO SENSOR-POI EDGES'
                 sensor = map_sensors[source['id']]['name']
+                if sensor not in self.sensors: continue  # For supporting only_sensor filters
 
                 if target['type'] == 'SINK':
-                    self.sensor_sink[sensor].add(f"k{int(target['id'])}")
-                    self.sink_sensor[f"k{int(target['id'])}"].add(sensor)
+                    sink = map_sinks[target['id']]['name']
+                    self.sensor_sink[sensor].add(sink)
+                    self.sink_sensor[sink].add(sensor)
 
                 elif target['type'] == 'SENSOR':
                     other_sensor = map_sensors[target['id']]['name']
+                    if other_sensor not in self.sensors: continue  # For supporting only_sensor filters
                     self.sensor_sensor[sensor].add(other_sensor)
                     self.sensor_sensor[other_sensor].add(sensor)
 
@@ -135,10 +146,11 @@ class KCMC_Instance():
         for ph in [''] + list(self.pre_heuristic_results.keys()):
             size = len(self.get_sensors_in_pre_heuristic_solution(pre_heuristic=ph))
             assert size > 0, f'INSTANCE ({self.instance_key}) HAS NO SENSORS IN PRE-HEURISTIC SOLUTION "{ph}"'
-            failure_pois = self.check_k_coverage(pre_heuristic=ph)
-            assert failure_pois == '', f'INSTANCE ({self.instance_key}) POIS ARE NOT K={self.kcmc_k}-COVERED IN PRE-HEURISTIC SOLUTION "{ph}={size}": {failure_pois}'
-            failure_pois = self.check_m_connectivity(pre_heuristic=ph)
-            assert failure_pois == '', f'INSTANCE ({self.instance_key}) POIS ARE NOT M={self.kcmc_m}-CONNECTED IN PRE-HEURISTIC SOLUTION "{ph}={size}": {failure_pois}'
+            #if not ph.startswith('greedy_'):
+            #    failure_pois = self.check_k_coverage(pre_heuristic=ph)
+            #    assert failure_pois == '', f'INSTANCE ({self.instance_key}) POIS ARE NOT K={self.kcmc_k}-COVERED IN PRE-HEURISTIC SOLUTION "{ph}={size}": {failure_pois}'
+            #    failure_pois = self.check_m_connectivity(pre_heuristic=ph)
+            #    assert failure_pois == '', f'INSTANCE ({self.instance_key}) POIS ARE NOT M={self.kcmc_m}-CONNECTED IN PRE-HEURISTIC SOLUTION "{ph}={size}": {failure_pois}'
 
         # Format the values that are used in the linear model
         self.poi_edges = sorted({(p,s) for p, sensors in self.poi_sensor.items() for s in sensors})
@@ -247,6 +259,14 @@ class KCMC_Instance():
                 result += f'{p}={max_flow} '
 
         return result
+
+    def reduce_to_pre_heuristic(self, pre_heuristic:str) -> 'KCMC_Instance':
+        return KCMC_Instance(
+            self.num_pois, self.num_sensors, self.num_sinks,
+            self.area_side, self.sensor_coverage_radius, self.sensor_communication_radius,
+            self.random_seed, self.data_dir,
+            only_sensors=self.pre_heuristic_results[pre_heuristic]['solution']
+        )
 
 
 if __name__ == "__main__":

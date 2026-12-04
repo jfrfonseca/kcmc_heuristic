@@ -10,7 +10,11 @@ taskGroups:
         memoryMib: "4096"  # 4Gb for the experiment, reserving 0.5GB for the OS
       runnables:
         - container:
-            imageUri: "southamerica-east1-docker.pkg.dev/kcmc-2026/kcmc/heuristics:latest"
+            imageUri: "southamerica-east1-docker.pkg.dev/kcmc-2026/kcmc/pre_heuristics:latest"
+            entrypoint: /bin/sh
+            commands:
+              - -c
+              - exec /app/run_heuristics.sh
       volumes:
         - mountPath: /output
           gcs:
