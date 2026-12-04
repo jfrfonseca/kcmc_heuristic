@@ -7,20 +7,45 @@ python src/gurobi_optimizer.py
 
 # STDLib
 import os
-import sys
 import json
+import random
 from datetime import datetime
+
+# Google packages
+from google.cloud.storage import Client as StorageClient
+from google.api_core.exceptions import PreconditionFailed
 
 # Payload packages
 from kcmc_instance import KCMC_Instance
 from gurobi_models import gurobi_kcmcut, gurobi_multi_flow, gurobi_single_flow
+
+# Check if we are in the dev environment
+IS_WINDOWS = os.name == 'nt'
 
 # Place your own license file in here to develop locally
 GUROBI_LICENSE_FILE = 'kcmc_ze_2026.gurobi.lic'
 
 # If the same resutls should be reprocessed, set this to True. If False, the script will skip instances that already have results.
 REDO = False
-OFFSET = 700
+
+# LOCK configuration
+LOCK_BUCKET = 'kcmc-2026'
+LOCK_DIR = 'locks'
+
+
+def acquire_lock(storage_client:StorageClient, bucket:str, filename:str, content:dict) -> bool:
+
+    # Prepare the lock
+    generation = random.randint(1, (2**32)-1)
+    blob = storage_client.get_bucket(bucket).blob(filename, generation=generation)
+
+    # Try to create/acquire the lock file, ONLY IF IT DOES NOT EXISTS (OPTIMISTIC LOCK)
+    try:
+        blob.upload_from_string(json.dumps(content), content_type='application/json', if_generation_match=0)
+        return True  # Here, we are the first to acquire this lock!
+    except PreconditionFailed:
+        # Here, this lock already exists. Give up
+        return False
 
 
 def process_instance(
@@ -70,8 +95,9 @@ def process_instance(
         try:
             with open(output_file, 'r') as fin:
                 results = json.load(fin)
+            if len(results.get('parsed_solution', [])) > 0:
+                return  # Here the data is good! We can skip this instance
         except Exception: pass  # Failure to load the file, we must try again
-        else: return  # Success! We can skip this one
 
     # DE-SERIALIZE --------------------------------------------------------------------------------
 
@@ -113,7 +139,7 @@ def process_instance(
 
 
 if __name__ == '__main__':
-    if os.name == 'nt':
+    if IS_WINDOWS:
         os.environ['GRB_LICENSE_FILE'] = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', GUROBI_LICENSE_FILE))  # Windows
 
     # GET PARAMETERS ------------------------------------------------------------------------------
@@ -123,15 +149,19 @@ if __name__ == '__main__':
     threads = 1
 
     # Data directory
-    data_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'data')) if os.name == 'nt' else '/data'
+    data_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'data')) if IS_WINDOWS else '/data'
 
     # Results directory
-    if os.name == 'nt':
+    if IS_WINDOWS:
         results_dir = os.path.join(data_dir, 'gurobi_optimizer_results')
         logs_dir = os.path.join(data_dir, 'gurobi_optimizer_logs')
     else:
         results_dir = '/results'
         logs_dir = '/tmp/kcmc_heuristic/logs/gurobi_optimizer'
+
+    # Ensure directories
+    os.makedirs(results_dir, exist_ok=True)
+    os.makedirs(logs_dir, exist_ok=True)
 
     # Instances
     instance_keys = []
@@ -144,7 +174,7 @@ if __name__ == '__main__':
     pre_heuristic_options = [
         # 'greedy_dkov', 'greedy_reuse', 'greedy_breadth',
         'dinitz_dkov', 'dinitz_reuse', 'dinitz_breadth',
-        # 'none',
+        'none'
     ]
 
     # Model options
@@ -161,32 +191,58 @@ if __name__ == '__main__':
         for instance_key in instance_keys
         for pre_heuristic in pre_heuristic_options
     ]
-    if os.name == 'nt':
+    if IS_WINDOWS:
         from tqdm import tqdm
         parameters = tqdm(parameters)  # TQDM only in development, not in production
 
     # List the attempts made
+    storage_client = None
     attempts_made = set()
     attempts_file = os.path.join(logs_dir, 'attempts.txt')
-    os.makedirs(logs_dir, exist_ok=True)
-    if os.path.exists(attempts_file):
-        with open(attempts_file, 'r') as fin:
-            attempts_made = set([line.strip() for line in fin.readlines()])
+    if IS_WINDOWS:
+        if os.path.exists(attempts_file):
+            with open(attempts_file, 'r') as fin:
+                attempts_made = set([line.strip() for line in fin.readlines()])
 
-    # For every set of parameters
+    # In production, the attempts are retrieved from google cloud storage, each has a lock
+    else:
+        storage_client = StorageClient()
+
+    # For each set of parameters
     for i, (instance_key, pre_heuristic, gurobi_model, time_limit, threads, data_dir, results_dir, logs_dir) in enumerate(parameters):
-        if i < OFFSET: continue
 
         # Ignore those already attempted
-        if f'{instance_key}|{pre_heuristic}|{gurobi_model}' in attempts_made:
-            print(f'[{i+1}/{len(parameters)}]  {datetime.now()}  SKIPPING {instance_key}|{pre_heuristic}|{gurobi_model} (ALREADY ATTEMPTED)')
-            continue
+        if IS_WINDOWS:
+            if f'{instance_key}|{pre_heuristic}|{gurobi_model}' in attempts_made:
+                print(f'({os.environ.get("BATCH_TASK_INDEX", "-1")})[{i+1}/{len(parameters)}]  {datetime.now()}  SKIPPING {instance_key}|{pre_heuristic}|{gurobi_model} (ALREADY ATTEMPTED)')
+                continue
 
-        # Log the attempt
-        print(f'[{i+1}/{len(parameters)}]  {datetime.now()}  ATTEMPTING {instance_key}|{pre_heuristic}|{gurobi_model}')
-        with open(attempts_file, 'a') as fout:
-            fout.write(f'{instance_key}|{pre_heuristic}|{gurobi_model}\n')
+            # If we got here, we should run. log the attempt
+            with open(attempts_file, 'a') as fout:
+                fout.write(f'{instance_key}|{pre_heuristic}|{gurobi_model}\n')
 
+        # Running in production
+        else:
+            lock_content = {
+                'lock_name': f"{LOCK_DIR}/{instance_key}.{pre_heuristic}.{gurobi_model}.json".replace(';', '_').replace(' ', '_'),
+                'lock_time': str(datetime.now()),
+                'lock_owner': str(os.environ.get('BATCH_TASK_INDEX', '-1'))
+            }
+
+            assert storage_client is not None
+            if not acquire_lock(
+                storage_client,
+                LOCK_BUCKET,
+                lock_content['lock_name'],
+                lock_content
+            ):
+                print(f'({os.environ.get("BATCH_TASK_INDEX", "-1")})[{i+1}/{len(parameters)}]  {datetime.now()}  SKIPPING {instance_key}|{pre_heuristic}|{gurobi_model} (ALREADY HAS LOCK)')
+                continue
+
+            # If we got here, we should run and we have the lock
+
+        # Perform the attempt
+        print(f'({os.environ.get("BATCH_TASK_INDEX", "-1")})[{i+1}/{len(parameters)}]  {datetime.now()}  ATTEMPTING {instance_key}|{pre_heuristic}|{gurobi_model}')
         try:
             process_instance(
                 instance_key=instance_key,

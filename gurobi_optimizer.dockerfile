@@ -7,7 +7,7 @@ RUN apt -y update \
  && apt install -y build-essential cmake parallel \
  && apt -y autoremove && rm -rf /var/lib/apt/lists/* \
  && pip install --no-cache-dir \
-  --upgrade pandas
+  --upgrade pandas google-cloud-storage
 
 COPY ./builds/instance_visualizer /app/instance_visualizer
 COPY ./data/instances.csv /data/instances.csv

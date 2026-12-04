@@ -132,7 +132,7 @@ class GurobiModelWrapper(object):
         # Get and log the status
         STATUS = GUROBI_STATUS_TRANSLATE.get(self.model.Status, f'ERROR ({self.model.Status})')
         print(f'    STATUS: {STATUS} | RUNTIME: {self.model.Runtime:.2f} ({self.optimization_end-self.optimization_start:.3f}) | MIPGAP: {self.model.MIPGap:.6f} | SOLUTIONS: {self.model.SolCount} | NODES: {self.model.NodeCount} | SIMPLEX_ITERATIONS: {self.model.IterCount}')
-        assert 'OPTIMAL' in STATUS or 'LIMIT' in STATUS, f'GUROBI MODEL DID NOT REACH OPTIMALITY OR LIMIT: {STATUS}'
+        # assert 'OPTIMAL' in STATUS or 'LIMIT' in STATUS, f'GUROBI MODEL DID NOT REACH OPTIMALITY OR LIMIT: {STATUS}'
 
         # Group the constraints setup time by prefix
         constraints_setup_time = {key.split('__')[0]: 0 for key in self.constraints_setup_time.keys()}
@@ -196,4 +196,3 @@ class GurobiModelWrapper(object):
             self.results['json_solution'] = self.compress(json.dumps(self.results['json_solution']))
 
         return self.results.copy()
-

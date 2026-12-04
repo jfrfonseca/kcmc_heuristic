@@ -177,7 +177,7 @@ gcloud batch jobs submit pre-heuristics-job `
 ```
 
 
-## Build the image for the Pre-Heuristics Job
+## Build the image for the Optimizer Job
 
 Build the image with the command:
 ```powershell

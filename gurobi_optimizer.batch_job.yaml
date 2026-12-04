@@ -1,15 +1,16 @@
 taskGroups:
-  - taskCount: 1
-    parallelism: 1
-    taskCountPerNode: 1
+  - taskCount: 2
+    parallelism: 2
+    taskCountPerNode: 2
     taskSpec:
       maxRunDuration: 36000s
       maxRetryCount: 10
       computeResource:
-        cpuMilli: "2000"
-        memoryMib: "4096"  # 4Gb for the experiment, reserving 0.5GB for the OS
+        cpuMilli: "1000"  # 1 núcleo dedicado por task
+        memoryMib: "4096"  # 4 GiB por task (sobram 512 MiB para o SO)
       runnables:
         - container:
+            options: "--memory=4g --memory-swap=4g"  # Garante 4Gb sem swap
             imageUri: "southamerica-east1-docker.pkg.dev/kcmc-2026/kcmc/gurobi_optimizer:latest"
             entrypoint: /bin/sh
             commands:
@@ -26,9 +27,9 @@ allocationPolicy:
       - zones/southamerica-east1-a
   instances:
     - policy:
-        machineType: n2-custom-2-4608     # Total physical VM RAM is 4.5 GB (leaving 512 MiB for the OS kernel)
+        machineType: n2-custom-4-8704     # 4 vCPUs e 8.5 GiB (8704 MiB) de RAM
         minCpuPlatform: "Intel Ice Lake"
-        provisioningModel: STANDARD     # Ensures dedicated standard capacity (not preemptible/Spot)
+        provisioningModel: STANDARD     # Garante capacidade dedicada (não-Spot)
         bootDisk:
           image: projects/debian-cloud/global/images/family/debian-12
           sizeGb: 30
