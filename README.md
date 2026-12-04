@@ -117,7 +117,7 @@ python src/kcmc_instance.py data/instances.csv
 
 Enable the required APIs
 ```powershell
-gcloud services enable cloudbuild.googleapis.com artifactregistry.googleapis.com batch.googleapis.com compute.googleapis.com storage.googleapis.com logging.googleapis.com --project=kcmc-2026
+gcloud services enable cloudbuild.googleapis.com artifactregistry.googleapis.com batch.googleapis.com compute.googleapis.com storage.googleapis.com logging.googleapis.com workflows.googleapis.com --project=kcmc-2026
 ```
 
 Create a Google Cloud Artifact Registry named "kcmc" with the command:
@@ -189,7 +189,10 @@ gcloud builds submit `
   .
 ```
 
-## Run the image of the Optimizer Job
+## Run the Optimizer Job
+
+### IN DEVELOPMENT:
+This case is for development, the job is run directly from the Batch job, no retry supervisor.
 
 Build the image with the command:
 ```powershell
@@ -198,33 +201,42 @@ gcloud batch jobs submit gurobi-optimizer-job `
     --config=gurobi_optimizer.batch_job.yaml
 ```
 
+### IN PRODUCTION
 
+For retries that must survive termination of the entire container more than the Batch Job limit (10 attempts), use the Cloud Workflows supervisor.
+It resubmits a Batch job up to three times by default; each submission also gets Cloud Batch's ten retries. Already-locked work is not reclaimed or rerun by later submissions.
 
-## Fix-And-Optimize (Locally)
+Create a workflow service account and grant it permission to create and inspect Batch jobs:
+```powershell
+gcloud iam service-accounts create batch-workflow --project=kcmc-2026
 
-Run the fix-and-optimize locally with the following commands:
+gcloud projects add-iam-policy-binding kcmc-2026 `
+  --member="serviceAccount:batch-workflow@kcmc-2026.iam.gserviceaccount.com" `
+  --role=roles/batch.jobsEditor
 
-```bash
-docker compose run fix_and_optimize
-docker compose down
+$PROJECT_NUMBER = gcloud projects describe kcmc-2026 --format="value(projectNumber)"
+gcloud iam service-accounts add-iam-policy-binding "$PROJECT_NUMBER-compute@developer.gserviceaccount.com" `
+  --project=kcmc-2026 `
+  --member="serviceAccount:batch-workflow@kcmc-2026.iam.gserviceaccount.com" `
+  --role=roles/iam.serviceAccountUser
 ```
 
-## In production, the heuristics should be run directly in a Debian-based LINUX environment, with the following command:
-
-At the root of the project directory, run the following command to execute the heuristics:
-```bash
-sed -e 's/^KCMC//' \
-    -e 's/END$//' \
-    -e 's/;/ /g' \
-    -e 's/[|()]//g' \
-    -e 's/[KCMEND]/ /g' \
-    -e 's/[[:space:]]\+/ /g' -e 's/^ //; s/ $//' \
-    data/instances.csv \
-    | xargs -r -L1 builds/heuristics \
-    > data/heuristics_results.tsv
+Deploy and the workflow:
+```powershell
+gcloud workflows deploy gurobi-optimizer-supervisor `
+  --location=southamerica-east1 `
+  --source=gurobi_optimizer.workflow.yaml `
+  --service-account=batch-workflow@kcmc-2026.iam.gserviceaccount.com
 ```
 
+Execute the workflow:
+```powershell
+gcloud workflows execute gurobi-optimizer-supervisor `
+  --location=southamerica-east1 `
+  --flags-file=gurobi_optimizer.workflow_flags.yaml
+```
 
+`maxJobSubmissions` is the total number of Batch jobs the workflow can submit; increase it in `gurobi_optimizer.workflow_flags.yaml` to allow more whole-container submissions.
 
 
 

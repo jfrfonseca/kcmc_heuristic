@@ -1,0 +1,132 @@
+main:
+  params: [args]
+  steps:
+
+    # Setup variables
+    - initialize:
+        assign:
+          - project_id: kcmc-2026
+          - location: southamerica-east1
+          - max_job_submissions: ${default(map.get(args, "maxJobSubmissions"), 3)}
+          - run_id: ${uuid.generate()}
+          - attempt: 0
+
+    # Check if the job should be resubmitted
+    - validate_submission_limit:
+        switch:
+          - condition: ${max_job_submissions < 1}
+            next: invalid_submission_limit
+        next: submit_job
+    - invalid_submission_limit:
+        raise: "maxJobSubmissions must be at least 1"
+
+    # If the job should be resubmitted
+    - submit_job:
+        call: googleapis.batch.v1.projects.locations.jobs.create
+        args:
+          parent: ${"projects/" + project_id + "/locations/" + location}
+
+          # Set a new id per attempt
+          jobId: ${"gurobi-optimizer-" + run_id + "-" + string(attempt)}
+
+          body:
+            taskGroups:
+
+              # Two containers running the same task, because the Gurobi license only allows for 2 at a time
+              - taskCount: 2
+                parallelism: 2
+                taskCountPerNode: 2
+                taskSpec:
+
+                  # Up to 12 hours of runtime, 10 retries
+                  maxRunDuration: 44000s
+                  maxRetryCount: 10
+
+                  # One single CPI and 4Gb of memory per container
+                  computeResource:
+                    cpuMilli: "1000"
+                    memoryMib: "4096"
+
+                  # Setup the execution
+                  runnables:
+                    - container:
+                        options: "--memory=4g --memory-swap=4g"  # Ensure memory usage and guarantee no SWAP
+                        imageUri: southamerica-east1-docker.pkg.dev/kcmc-2026/kcmc/gurobi_optimizer:latest
+                        entrypoint: /bin/sh
+                        commands:
+                          - -c
+                          - exec /app/run_gurobi_optimizer.sh
+
+                  # Mout the output bucket as a directory
+                  volumes:
+                    - mountPath: /results
+                      gcs:
+                        remotePath: kcmc-2026/output/gurobi_optimizer
+
+            # Make sure of the environment
+            allocationPolicy:
+              location:
+                allowedLocations:
+                  - zones/southamerica-east1-a
+              instances:
+                - policy:
+                    machineType: n2-custom-4-8704   # 2x4GB for the experiment + 512Mb for the OS
+                    minCpuPlatform: Intel Ice Lake  # Exclusively this type of CPU
+                    provisioningModel: STANDARD
+                    bootDisk:
+                      image: projects/debian-cloud/global/images/family/debian-12  # Supervisor OS
+                      sizeGb: 30  # Disk
+              serviceAccount:
+                scopes:
+                  - https://www.googleapis.com/auth/cloud-platform
+            logsPolicy:
+              destination: CLOUD_LOGGING
+
+        # Job control object
+        result: job
+
+    # Polling supervisor
+    - poll_job:
+        call: googleapis.batch.v1.projects.locations.jobs.get
+        args:
+          name: ${job.name}
+        result: job
+
+    # Check if the job needs retrying
+    - check_job_state:
+        switch:
+          - condition: ${job.status.state == "SUCCEEDED"}
+            next: success
+          - condition: ${job.status.state == "FAILED"}
+            next: check_submission_limit
+        next: wait_for_job
+
+    # If still running
+    - wait_for_job:
+        call: sys.sleep
+        args:
+          seconds: 60
+        next: poll_job
+
+    # If reached the limit
+    - check_submission_limit:
+        switch:
+          - condition: ${attempt + 1 >= max_job_submissions}
+            next: failed
+        next: increment_attempt
+
+    # If need retry
+    - increment_attempt:
+        assign:
+          - attempt: ${attempt + 1}
+        next: submit_job
+
+    # If no need of retry
+    - success:
+        return:
+          job: ${job.name}
+          submissions: ${attempt + 1}
+
+    # With some luck we'll never get here
+    - failed:
+        raise: '${"Batch job failed after " + string(max_job_submissions) + " submissions: " + job.name}'
